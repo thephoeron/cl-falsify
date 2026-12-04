@@ -1,0 +1,357 @@
+# cl-falsify: progress
+
+Author: Claude · Maintainer: "the Phoeron" Colin J.E. Lupton <thephoeron@protonmail.com>
+
+**Name (decided by Colin, 2026-12-03):** `cl-falsify`, nickname `falsify`.
+
+- Step 0 (novelty survey) done 2026-12-03:
+  - Both dists in full text (Quicklisp 2026-11-29, Ultralisp 20261202052000, every archive MD5-checked); GitHub only by web search, since code search wasn't available.
+  - Appears novel. cl-spec, cl-confidence, delta-debug, COVER and lhstats are prior art to credit.
+  - CLIP and CLASP, read later the same day, are licensed for **non-commercial use only**, so their ideas are reimplemented and none of their code is copied. CLASP-derived statistics libraries are avoided too.
+  - See `claude/surveys/2026-12-03-cl-falsify-novelty.md`.
+
+- Step 1 (skeleton) done 2026-12-03.
+  - **Environment:** SBCL 2.6.11 (still the latest on sbcl.org on 2026-12-03) and Quicklisp dist 2026-11-29, from the same sources as cl-residue.
+    - **SBCL:** the official x86-64 Linux binary from prdownloads.sourceforge.net. The uncompressed tar's SHA-256 (`3ab3d1e4…01e830db`) matches `sbcl-2.6.11-crhodes.asc`. That file's PGP signature is good: Christophe Rhodes's key, fingerprint `D683 9CA0 A67F 74D9 DFB7 0922 EBD5 95A9 100D 63CD`, imported from sbcl.org's "Maintainer Public Keys" page. gpg reports the key as "[unknown]" trust, so it is trusted only as far as that page is.
+    - **Quicklisp:** `quicklisp.lisp` (SHA-256 `4a7a5c2a…feb2c17`, the same file as for cl-residue) has a good signature from the Quicklisp Release Signing Key, fingerprint `D7A3 489D DEFE 32B7 D0E7 CC61 3079 65AB 028B 5FF7`, from `beta.quicklisp.org/release-key.txt`. Both library archives downloaded (alexandria, closer-mop) match the sizes and MD5s in the dist's `releases.txt`. As before, this is **not verified end to end**: the dist's index files are unsigned.
+    - **A mistake of mine, fixed:** my first archive check reported both archives as mismatches. The grep pattern expected a space before `archive/`, where the index has the host name. With the pattern fixed, both match.
+    - The workspace is temporary (it restarted once during this step, and the files survived), so later sessions may need to reinstall. The working copy is in `~/quicklisp/local-projects/cl-falsify/`.
+  - **Files:**
+    - `cl-falsify.asd`: version 0.0.1. The system depends on `alexandria`, `closer-mop` and `uiop`, and on no test framework. bordeaux-threads will be optional (timeouts), used only when the host has loaded it. The `/tests` system depends only on `cl-falsify`; its `test-op` runs the bootstrap and signals an error if any check fails.
+    - `src/package.lisp`: package `cl-falsify`, nickname `falsify`. Its docstring defines claim, trial, observation, verdict (falsified, corroborated, flaky, inconclusive) and diagnosis, and credits Zeller's book and CLIP (ideas only).
+    - `src/conditions.lisp`: the condition hierarchy, following Bishop's robust-programming principles:
+      - `falsify-condition`, the root;
+      - `falsify-error` (misuse of the API) and its subclass `invalid-argument` (operator, argument name, value, expected), with a report;
+      - `falsify-warning`;
+      - `falsify-internal-error` (an invariant that failed, with details), reported as "a bug in cl-falsify, not in the code under test". It is deliberately not a `falsify-error`, so a handler for misuse never hides a framework bug.
+      - **Internal helpers** for step 2 on: `check-argument` signals `invalid-argument` with a `use-value` restart, and checks the replacement again; `invariant` signals `falsify-internal-error` and is never compiled out.
+    - `tests/bootstrap.lisp`: **the bootstrap harness**, 66 lines of plain CL:
+      - `define-bootstrap-group`, `check`, `check-signals` and `run-bootstrap`.
+      - A serious condition from a check counts as that check's failure. An error escaping a group counts as one failed check, so one broken group can't hide the others.
+      - The harness checks itself (in `tests/skeleton.lisp`).
+    - `tests/skeleton.lisp`: the package, the conditions, the helpers and the harness.
+    - `tests/probes.lisp`: the three probes (below).
+    - `docs/`: `README.md` (an index, the entry format and conventions), `conditions.md` (an entry for each of the 11 exported symbols, every example run), and stubs for core, experiments, evidence, diagnosis, delta debugging, fault localisation and ASDF, each naming the step that fills it.
+  - **What the probes (test code only) established on SBCL 2.6.11:**
+    - **Stack exhaustion:** caught by `handler-case` on `serious-condition` as a `storage-condition`, not an `error`. A second and a third exhaustion in the same image are caught too: SBCL re-arms its guard page after unwinding, printing "Control stack guard page temporarily disabled" and "reprotected". So the runner can survive runaway recursion in several tests in one image, on SBCL. ANSI CL allows but doesn't require this, so it goes in the docs as SBCL behaviour.
+    - **Non-local exits:**
+      - An `unwind-protect` around the body, with a flag set on normal return, records `throw`, `return-from` and `go` out of the body, and errors unwinding through it, while each still reaches its target (ANSI).
+      - The runner can only **record** such an exit, not cancel it. CLHS 5.2 abandons every exit point between the origin and the target at the start of the transfer, and transferring to an abandoned exit point from a cleanup form has undefined consequences. The pitch's "caught and reported" becomes **"recorded and reported, and the exit proceeds"**. This is a correction to the pitch, from reading CLHS 5.2; the probe checks only the recording half.
+      - A `throw` to a tag nobody catches signals `control-error` before unwinding (ANSI), inside the body, so the runner's handler sees it.
+      - On SBCL, `return-from` a block whose extent has ended signals `control-error`. The standard leaves this undefined.
+    - **Stub packages for reading foreign source:**
+      - With no `FIVEAM` package, reading `fiveam:is` signals an error (ANSI); on SBCL it's both a `reader-error` and a `package-error`.
+      - A temporary package exporting the known names (`DEF-SUITE`, `TEST`, `IS`, `IS-TRUE`) reads ordinary forms.
+      - An unknown external symbol makes only its own form unreadable. Rewinding with `file-position` and re-reading under `*read-suppress*` skips exactly that form, and the next form reads. So a converter can flag unknown forms and carry on.
+      - **Package names must be taken before the stub is deleted:** CLHS `delete-package` leaves the home package of such symbols implementation-dependent, and on SBCL they have none afterwards.
+      - An existing package of the same name is used as is and not deleted.
+  - **Mistakes of mine, fixed:**
+    - `invariant` left out the `:details` keyword, so it built an odd-length list of initargs and signalled the wrong error. The test caught it.
+    - A test expected `(PLUSP N)` in a report, but its `N` was read in the tests package and printed qualified at run time. The test now prints in its own package.
+  - **A clean build gives no warnings or notes from cl-falsify.** Catching every warning during a clean build showed four `sb-kernel:redefinition-with-defmacro` warnings, for `invariant` and the harness's three macros. They come from loading a freshly compiled fasl into the image that compiled it. SBCL muffles them by default (`sb-ext:*muffled-warnings*` is `sb-kernel:uninteresting-redefinition`); counting only warnings that neither SBCL nor ASDF muffles gives 0. The two "deleting unreachable code" notes printed come from alexandria and closer-mop.
+  - **Tests:** 38 checks in 7 groups passed, 0 failed: three runs after clearing the fasl cache, once through `asdf:test-system`, and again after the workspace restarted.
+  - **Size so far:** 103 lines in `src/`, 337 in `tests/`, 31 in the `.asd`, about 250 in `docs/`.
+
+- Step 2 (framework core) done 2026-12-03.
+  - **Working copy moved** to `/home/claude/cl-falsify/` (the workspace's working directory, from which files can be saved to the Project), with a symlink at `~/quicklisp/local-projects/cl-falsify`. Quicklisp finds it through the link.
+  - New `src/registry.lisp`: **suites, tests and named fixtures.**
+    - `defsuite` (`:parent`, `:documentation`, `:fixtures`), `deftest` (`:suite`, `:claim`, `:tags`, `:skip`, `:pending`, `:fixtures`), `deffixture` (a body run around each test, with a continuation).
+    - `find-suite`, `find-test`, `remove-suite` (with its sub-suites and tests), `remove-test`, `list-suites`, `list-tests` (a suite's own tests in definition order, then each sub-suite's).
+    - Suites and tests are structures with read-only slots, and the exported readers copy lists out ("dangerous implements"). The tables are internal.
+    - Names and option keys are checked when the macro expands; option values when the definition loads. A parent must be defined earlier, and a suite can't be put inside itself.
+    - Redefinition keeps a test's or suite's place in the run order. Moving a test to another suite warns with `suite-changed`, after the move.
+    - Defining or removing anything during a run signals `definition-during-run`.
+    - Within a body, `(return-from name)` ends the test normally: the body is an `flet` named after the test.
+  - New `src/predictions.lisp`: **expectations as predictions.**
+    - `expect` (records a function call's arguments, evaluated once), `expect-equal`, `expect-values`, `expect-signals` and `expect-no-signal` (the type isn't evaluated).
+    - Each records a `prediction` (kind, form, passed, expected, actual, description) in the current trial and returns T or NIL. A failed prediction doesn't stop the test.
+    - Outside a test they record nothing and just return T or NIL.
+    - `expect-signals` handles any other serious condition from its form and records it, instead of letting it escape.
+  - New `src/runner.lisp`: **the runner.**
+    - `run` (designator: a test, a suite, `:all` or a list; `:stream`, `:print`, `:debug`), returning a `report`, also kept in `*last-report*` from the start.
+    - Statuses: `:passed`, `:failed` (reported as "Falsified"), `:errored`, `:exited`, `:skipped`, `:pending`. Verdicts over repeated trials are steps 3 and 4.
+    - **Every serious condition** from a fixture or body is captured, including stack exhaustion; the handler unwinds before doing any work. The phase (`:fixture` or `:body`) is recorded.
+    - **Non-local exits** out of the run are recorded as `:exited` in the report (left incomplete), and proceed, as step 1 found they must.
+    - **Restarts** `retry-trial`, `skip-test` and `abort-run`, with functions of the same names that signal `control-error` outside a run, like CL's `abort`. They are made with `restart-bind`, not `restart-case`: they leave the trial by a non-local exit too, and only a restart function that runs *before* unwinding can mark the exit as cl-falsify's own, so it isn't recorded as `:exited`.
+    - Fixtures whose continuation is called never or twice, and unknown fixture names, make the test `:errored` with `invalid-argument`; the run goes on.
+  - New `src/report.lisp`: `print-report` and `report-sexp`.
+    - The text report gives a summary line, then sections: Falsified (each failed prediction with what was expected and what happened), Errors, Left the run, Skipped, Pending, and tests that passed without making any prediction ("nothing could have falsified them").
+    - User values are printed with limits; a value whose `print-object` fails prints as `#<unprintable TYPE: CONDITION-TYPE>` rather than stopping the report.
+    - `report-sexp` gives portable data, with package-qualified names as strings and every string converted to `(simple-array character (*))` (cl-residue's base-string lesson).
+  - **Added during the step, from a hang found while testing:** `*retry-limit*` (default 100) and the condition `retry-limit-reached`. A test body can find and invoke its own `retry-trial` restart, so without a limit it could loop forever; past the limit the test is `:errored`.
+  - **Tests:**
+    - `tests/bootstrap-core.lisp`: 4 bootstrap groups. One checks enough of `deftest`, `expect` and `run` to trust them for the self-tests. The others cover everything that defines or removes tests, which can't be checked from inside a run: run order, redefinition, `suite-changed`, copied readers, `remove-suite`, validation at expansion and load time, `definition-during-run`, and the restart functions outside a run.
+    - `tests/fixtures.lisp`: root suites for the self-tests to run and inspect: every status, nested fixtures, misused fixtures, restarts, a test that retries itself, non-local exits, and a small suite for the exact report text (including an object whose `print-object` signals).
+    - `tests/core.lisp`: **the first self-tests written in cl-falsify**, 25 tests making 87 predictions. They run only after the bootstrap passes (`run-all-tests`, called by `test-op`).
+  - **Mistakes of mine, found while building and fixed:**
+    - `parse-options` added each key to the seen list before checking it, which would have rejected every second option. Found by reading before the first build.
+    - `abort-run` was first a `restart-case`, which would have recorded the interrupted test as `:exited`. Found by reading.
+    - Descriptions were first checked when the macro expanded, so only literal strings were allowed, and a self-test's `(string name)` was rejected. Descriptions are now evaluated and checked when recorded.
+    - `register-test` warned before moving a test to another suite, so a handler that unwound on the warning cancelled the move. The bootstrap caught it, and correctly kept the self-tests from running.
+    - **Test bugs, not library bugs:** some prediction tests bound away their own trial and would have passed with no predictions; a check of `run :all` would have run the self-tests from inside themselves; the exact-text test fixed `*package*` in the wrong place; and a test called `retry-trial` from inside a self-test, where that test's own restart exists, so it retried itself forever. That hang is what showed the need for `*retry-limit*`. The restart check moved to the bootstrap.
+    - Cosmetic: trailing spaces on report lines with no claim, and `(QUOTE x)` printed instead of `'x`.
+  - **Docs:** the step exports 73 new symbols. `docs/core.md` has a brief entry for each that isn't a condition, with examples run for the main operators (output pasted). `docs/conditions.md` adds `definition-during-run`, `retry-limit-reached` and `suite-changed` with their readers, and the restarts. A check that every exported symbol has a heading or a backticked entry in `docs/` finds none missing (84 exported in all).
+  - **Tests:** 71 bootstrap checks in 11 groups, then 25 self-tests, all passed: three runs after clearing the fasl cache, and through `asdf:test-system`. A clean build gives no warnings from cl-falsify.
+  - **Size so far:** 937 lines in `src/` (810 new this step), 840 in `tests/`, 705 in `docs/`.
+
+- Step 3 (seeds and experiments) done 2026-12-03.
+  - New `src/random.lisp`: **seeds and generators.**
+    - SplitMix64 (`make-prng`, `prng-next`, `prng-below` by rejection sampling for bounds of any size, `prng-float` from 53 bits), written for this library. A self-test checks the first three outputs for seed 0 against the reference sequence.
+    - **Seeds:** a test's seed is the SplitMix64 finalizer of the run seed XOR the 64-bit FNV-1a hash of the test's package-qualified name; trial I's is the finalizer of the test seed plus (I + 1) times the increment. So trial seeds depend only on the run seed and the test, not on what else runs.
+    - Generators: `integers`, `floats`, `booleans`, `one-of`, `list-of`, `string-of`, `make-generator`, and `draw` (which also takes a plain list of levels). Outside a trial, `draw` uses a generator seeded at load time.
+    - **Balance checked by hand**, after one sampled run drew `:A` at all 5 points: `prng-below` 2 gave 50,135 ones in 100,000 draws, the counts below 10 were flat, and `:A` came up at 5,006 of 10,000 sampled points. That run was the 1-in-32 chance.
+  - New `src/experiments.lisp`: **factors, events and experiments** (ideas from CLIP; no CLIP code).
+    - `with-factors` draws each value with the trial's PRNG and records it as a factor; `observe` records an event and returns its value, or outside a trial only checks one special variable.
+    - `defexperiment`: `deftest`'s options plus `:factors` (levels as a list, a generator for sampled designs, or a `loop` `for` clause such as `(depth from 1 to 256 by 8)`), `:design` (`:factorial`, the first factor varying slowest, or `(:sampled n)`, drawn from the test's seed), `:before-trial` and `:after-trial` (functions of the factor alist, phase `:hook`), and `:before-experiment` and `:after-experiment`. An experiment is a test with an `experiment` record, so suites, `run`, fixtures and reports treat it as one. `factor-value` reads a factor of the current trial.
+  - New `src/trials.lisp`: trial records (index, seed, status, predictions, condition, phase, elapsed, factors, events, restored) and the run context, before the log and the runner that both use them.
+  - New `src/log.lisp`: **run logs.** `run` with `:log` writes a header and then each trial as one readable form the moment it finishes. With `:resume`, trials already logged with the same test, index and seed are read back instead of run again, and the log's seed is used. A trial that exited, or one cut short at the end of the file, runs again. Logs hold only strings, keywords and numbers, read under standard syntax with `*read-eval*` false.
+  - **Runner rewritten around trials:**
+    - A test runs its own `:trials`, else `run`'s `:trials`, else 1; an experiment, that many at each design point.
+    - The test's status is the worst of exited, errored, failed and passed among the trials that ran, or skipped if all were skipped. `result-predictions`, `result-condition` and `result-phase` come from the representative trial: the first with the test's status.
+    - A non-local exit still records the trials so far plus the exiting one, and logs it.
+    - `retry-trial` now reruns the current trial with the same seed; the new restart `skip-trial` records it as skipped and goes on (CLIP's "next trial"). `*retry-limit*` is now per trial.
+    - `replay-trial` reruns one trial from a `trial` object or a seed (plus factors, for an experiment).
+  - **Reports:** the summary line gives the trial count and the run's seed. For a test with several trials or factors, a line gives how many trials had its status and the first one's index, seed and factors. `report-sexp` is format 2: seed, trial count, and each result's trials.
+  - **Changes from the pitch, flagged:**
+    - **No `:collect` option.** Every trial records its outcome, duration, factors and all its events, so there's nothing to choose. CLIP's collectors triggered by a period belong to its simulator clock, which has no counterpart here, so they aren't taken.
+    - `run`'s `:trials` applies to plain tests too, not only to tests with factors, which makes repeating any test to find flakiness one keyword.
+    - Hooks are functions, as in CLIP's `define-experiment`, not forms.
+  - **Mistakes of mine, fixed:**
+    - Caught by reading before the first build: `defconstant` with bignum values (two reads of a bignum needn't be `eql`, so SBCL refuses on reload; now `alexandria:define-constant` with `=`); `:design` was evaluated, so `(:sampled 50)` would have called a function named `:sampled`; the seed-derivation function `trial-seed` clashed with the new reader of the same name (now `derive-trial-seed`, and `derive-test-seed`); a missing slot in the run context.
+    - Caught by the build: `log.lisp` called accessors of structures defined later, so SBCL warned that the calls couldn't be inlined. The structures moved to `trials.lisp`.
+    - Caught by smoke runs: `replay-trial` nested its plan one list too deep; and a `format` conditional left its arguments unconsumed when skipped, so the trial line under a replay read "seed FAILED, with 1".
+    - A test bug: `retry-same-seed` counted every failing trial's attempts, not just the first trial's.
+  - **Tests:**
+    - Bootstrap group `experiment-definitions`: 12 checks of `defexperiment`, `:trials` and `with-factors` validation, an experiment as a test, and a 3 × 2 design with 2 trials giving 12 trials.
+    - New self-tests (`tests/experiments.lisp`, fixtures in `tests/fixtures-experiments.lisp`): the SplitMix64 reference, ranges and repeatability, every generator and its misuse; trial counts; seeds independent of selection; factors and events; repeatable draws; aggregation; replay of tests and experiments; retry with the same seed; `skip-trial`; factorial order and hooks; sampled designs; an error in `:before-experiment`; logs and resuming, including a truncated last trial, another seed, `:resume` without `:log`, a file that isn't a log, and starting afresh; and report text and data with trials.
+  - **Dogfooding cl-falsify on itself:** the self-tests run with `:trials 10` (480 trials) all pass.
+  - **Docs:** `docs/experiments.md` written in full (every example run, output pasted); `docs/core.md` updated for trials, seeds, logs, the new readers and `skip-trial`, with its examples rerun under a fixed seed so their output can be checked. Every one of the 122 exported symbols has a heading or a backticked entry in `docs/`.
+  - **Tests:** 83 bootstrap checks in 12 groups, then 48 self-tests, all passed: three runs after clearing the fasl cache (each with a fresh run seed), and through `asdf:test-system`. A clean build gives no warnings from cl-falsify.
+  - **Size so far:** 1,673 lines in `src/`, 1,228 in `tests/`, about 1,000 in `docs/`.
+
+- Step 4 (evidence and verdicts) done 2026-12-03.
+  - New `src/statistics.lisp`: **the statistics**, written from textbook definitions, with no code from CLASP or the libraries derived from it.
+    - `normal-quantile`: bisection on the Taylor series of the normal CDF, summed exactly in rationals; accurate to about 1e-15 (the limit is the rounding of sqrt(2π)).
+    - `wilson-interval` (Wilson 1927, Newcombe's method 3); `binomial-upper-bound` (one-sided Clopper–Pearson, by bisection on the binomial CDF in rationals, closed form with no successes: the rule of three); `trials-needed` (decided exactly).
+    - `fisher-exact-test` for 2 × K tables: exact rationals, with the two-sided rule R documents; `:greater` and `:less` for 2 × 2. The two-sided test is a network algorithm after Mehta and Patel: equal partial weights merge, subtrees where every completion counts are added in closed form (Vandermonde), and subtrees where none can are pruned, using exact largest and smallest completion weights. `:limit` bounds the partial tables kept (`computation-limit-exceeded`). `:simulate` estimates the p-value from random tables with the same margins, as R's `simulate.p.value` does.
+    - `permutation-test` (exact when all regroupings fit in `:permutations`, otherwise seeded, with Phipson and Smyth's (b + 1)/(m + 1)); `bootstrap-interval` (Efron's percentile interval, seeded); `holm-adjust` (Holm 1979, exact for rationals). `*confidence*` defaults to 95/100.
+  - New `src/evidence.lisp`: **verdicts from evidence.**
+    - After a test's trials, `run` replays the first failing trial at each failing design point, once, from its seed, before the `:after-experiment` hook. If the replay fails the same way (the same status, plus the same condition type and message, or the same failed predictions), the test is `:falsified`. If it passes or fails differently, the test is `:flaky`. With no failures it is `:corroborated`, or `:inconclusive` when the test asked for `:max-failure-rate` and too few trials ran. Without replays (`:replay nil`, or `:debug`), all trials failing means falsified, and some failing means flaky.
+    - Each result carries an `evidence` record: trials, failures, the Wilson interval on the failure rate, the exact upper bound, the trials still needed, the replay, per-point verdicts and, for experiments, each listed factor's Fisher p-value Holm-adjusted across factors. A factor table too big to do exactly is simulated with 9,999 tables, seeded from the test's seed, and marked `:sampled`.
+    - `deftest` and `defexperiment` take `:evidence` (`:confidence`, `:max-failure-rate`; not evaluated, checked at macroexpansion); `run` takes `:evidence` for the other tests, and `:replay`.
+  - **Reports:** a verdict-count line; sections Falsified, Flaky and Inconclusive with each test's evidence (failure rate and interval, bound and trials needed, failing points, factor effects, what the replay showed); then tests that left the run, errors in experiment hooks, skipped, pending and silent tests. `report-sexp` is format 3, with `:verdicts`, and `:verdict` and `:evidence` per result.
+  - **Checked against published values:** Newcombe's Table I (Stat. Med. 17, 1998), all four examples, for Wilson limits and Clopper–Pearson upper limits; R's TeaTasting example (17/70 = 0.2429); Wikipedia's Holm example; the normal 97.5% quantile. The 2 × 3 and 2 × 5 Fisher values and the exact permutation test (1613/11440) were checked against a separate brute force in Python with exact fractions. R's Convictions example gives p = 4.652e-4 (less) and 5.367e-4 (two-sided) here. Those match R's printed output as I remember it, but the R page doesn't show them, so they aren't used as test values. The bootstrap has no published values to check, so its self-tests check properties instead.
+  - **Changes from the pitch, flagged:**
+    - **"Falsified" is decided by replay**, not by "failed reproducibly" across trials. A trial's seed fixes its inputs, so the only thing that can change between a trial and its replay is what the seed doesn't control; this separates a counterexample (one failing draw in 200 is still a falsification) from flakiness.
+    - **Inconclusive needs a requirement.** Without `:max-failure-rate` an ordinary one-trial test would always be inconclusive (59 trials are needed for 5% at 95%), so a passing test is corroborated and the report gives its bound.
+    - **No `conclude` or `run-experiment`**: `run` computes the evidence for every test, and `result-evidence` reads it. No regression of durations on a factor yet; `bootstrap-interval` is there to build it on.
+    - **Fisher's test is 2 × K only** (outcome against a factor's levels), with simulation for big tables. R's 4 × 4 Job example (0.7827) would need r × c, which isn't implemented.
+  - **Mistakes of mine, fixed:**
+    - Fisher's two-sided enumeration used prefix sums where it needed suffix sums, which only shows with unequal columns: a 2 × 5 table gave 0. Found by the Python cross-check, before any test was written.
+    - Plain enumeration was too slow for realistic experiments (a 2 × 5 table of 250 trials took 1.2 s; 2 × 8 passed 10 million tables). The network algorithm takes the 2 × 5 table to 0.15 s, but exact weights don't merge as floats would, and a 2 × 8 table of 400 exhausted the heap until the limit counted kept tables instead of expansions. Big factor tables are now simulated.
+    - A parenthesis count, and two `~:P` format directives given their argument twice.
+    - Replays first ran after the `:after-experiment` hook, which may undo the setup they need. Found by reading.
+  - **Tests:**
+    - Bootstrap group `verdict-basics` (9 checks): each verdict, no verdict for a skipped test, replays not added to the trials, the fallback without replays, and `:evidence` validation.
+    - New self-tests (`tests/evidence.lisp`, fixtures in `tests/fixtures-evidence.lisp`): the published and cross-checked values above, simulation, misuse of each function, each verdict and its evidence, `run`'s `:evidence` and `:replay`, per-point verdicts and factor effects (size's p = 4/C(40, 10), exactly), and report text and data.
+    - Three existing self-tests counted body runs or hook calls, which replays add to; they now pass `:replay nil`. The exact report text test has the verdict line and replay lines.
+  - **Docs:** `docs/evidence.md` written in full, every example run, output pasted; `docs/core.md`, `experiments.md`, `conditions.md` and the index updated, with their report examples rerun. Every one of the 152 exported symbols has a heading, or a "Slots and readers" entry for condition readers.
+  - **Tests:** 92 bootstrap checks in 13 groups, then 64 self-tests, all passed: three runs after clearing the fasl cache, through `asdf:test-system`, and with `:trials 10` (630 trials). A clean build gives no warnings from cl-falsify. The self-tests take about 4 s, up from 2 s, mostly from the sampled permutation and Fisher tests and the replays.
+  - **Size so far:** 2,525 lines in `src/`, 1,558 in `tests/`, about 1,490 in `docs/`.
+
+- Step 5 (the diagnosis log) done 2026-12-03.
+  - New `src/diagnosis.lisp`: **Zeller's method as data.**
+    - `make-diagnosis` / `with-diagnosis` start from a failing result; every trial that ran is an observation. `last-failure` finds a falsified or flaky result in a report.
+    - `hypothesize` states a hypothesis with a prediction (a `fails-when` rule, or any function of a trial's factor alist), optionally refining an earlier one. The prediction is checked at once against every observation, and a hypothesis that contradicts one is refuted (Zeller: it must agree with all earlier observations). `note` adds free text.
+    - `test-hypothesis` runs an experiment (`vary` one design factor, keeping the other factors and the seed of the first failing trial; `at-points`; or `more-trials` with seeds derived from the diagnosis's seed) and compares each outcome with the prediction: **refuted** at the first mismatch, **supported** with an exact bound on the mismatch rate, or inconclusive. Experiments go through the normal runner, quietly, without replays, leaving `*last-report*` as it was.
+    - `diagnosis-conclusion`: the most specific supported hypotheses.
+    - `print-diagnosis` prints a numbered lab notebook in the order things happened.
+    - `diagnosis-sexp`, `save-diagnosis` and `load-diagnosis`: plain data, read back with `*read-eval*` false, so loading runs no code. Prediction functions aren't saved, but each trial's predicted outcome is, which is all `replay-diagnosis` needs to rerun every experiment and recheck its conclusion. Values that can't be printed readably are saved as `(:unreadable "text")`, and replay skips those trials.
+  - **Choices made in the step, flagged:**
+    - A diagnosis keeps symbols and real values, unlike report data, which gives names as strings: replay needs the actual design points. Loading therefore needs the test's packages to exist.
+    - Prediction forms, experiment descriptions and failure texts are printed in the **test's own package** when they're made, so the notebook reads the same wherever it is printed or loaded.
+    - Prediction functions you write yourself run outside the runner, so their errors aren't caught.
+  - **SBCL behaviour found, documented:** with `*print-readably*` and `*read-eval*` both true (as `with-standard-io-syntax` sets them), SBCL prints a hash table "readably" as `#.(...)`, which can't be read back with `*read-eval*` false. Saving now prints with `*read-eval*` false, so such values are refused and marked unreadable. Found by the `unreadable-levels` self-test, which cl-falsify itself called **flaky**, correctly: its error message contained a random temporary file name, so the replay failed differently.
+  - **Mistakes of mine, fixed:** a parenthesis in a test; observation failure texts printed in whatever package was current; "hypothesies" from `~:@P`; the first version of the prediction form printing let the pretty printer's line breaks through, and its depth and length limits would have cut deep forms.
+  - **Tests:** new self-tests (`tests/diagnosis.lisp`, fixtures in `tests/fixtures-diagnosis.lisp`): observations; `last-failure`; consistency, refinement and contradiction; misuse of hypotheses and experiments; refutation with its counterexample and support with its bound; `vary` changing one thing; `more-trials` on drawn factors, repeatably; `*last-report*` kept; the notebook text; one-line form printing; save, load and replay (the loaded notebook is identical, and replay gives the same conclusions); bad, incomplete and unknown-package files; unreadable levels. No new bootstrap group: everything here can be checked from inside a run.
+  - **Docs:** `docs/diagnosis.md` written in full, every example run, output pasted; the index updated. All 195 exported symbols are documented.
+  - **Tests:** 92 bootstrap checks in 13 groups, then 77 self-tests, all passed: three runs after clearing the fasl cache, through `asdf:test-system`, and with `:trials 10` (770 trials). A clean build gives no warnings from cl-falsify.
+  - **Size so far:** 3,193 lines in `src/`, 1,825 in `tests/`, about 1,850 in `docs/`.
+
+- Step 6 (delta debugging) done 2026-12-03. **Change isolation postponed until child-image runs** (Colin's decision, 2026-12-03): each attempt would load a mixture of two versions into the running image.
+  - New `src/delta.lisp`:
+    - `ddmin`: the Debugging Book's standalone version (granularity 2, complements only, `n = max(n-1, 2)` on success, doubling otherwise); returns the reduced input and the test count.
+    - `dd` with `:minimize`, `:maximize` and `:difference`: the book's four moves in order (reduce to subset and increase to subset when n = 2, then reduce to complement and increase to complement), the offset restarting at the part that worked, nearly-equal splits with the longer parts first, and a cache so no candidate is tested twice. `ddmax` is its maximize mode.
+    - `hdd`: ddmin over the nodes at each level of an s-expression, top down, first trying to remove every node at once; keeps operators (`:keep-heads`) and the positions standard forms need; repeats until a pass removes nothing.
+    - `failure-oracle`: a test function from an ordinary function, failing only the same way (condition type and message by default, `:type`, or a predicate).
+    - `reduce-trial`: shrinks a factor of a failing trial; each candidate runs as a trial with the same seed. A drawn factor's candidate replaces the drawn value after the draw, so later draws don't change; a design factor's goes in the point. With a diagnosis, a `:ddmin` result becomes a hypothesis predicting failure exactly when the factor holds the reduced elements in order, checked against the observations, with the reduction's resolved trials as its first experiment (changed after step 8; see below); an `:hdd` result becomes a hypothesis without a prediction.
+  - **Changes elsewhere:** `run-trial` plans take an optional fourth element, overrides for drawn factors, used by `record-factor`; diagnosis trial records keep `:overrides`, saved and used by `replay-diagnosis`, which now runs trials one at a time; a `fails-when`-style rule made inside cl-falsify may describe itself in words; the notebook says "the one observation".
+  - **Checked against the book's published outputs** (chapter "Reducing Failure-Inducing Inputs", read 2026-12-03), with `mystery`, `remove_html_markup` and `myeval` ported (the book's code is MIT): ddmin `"()"` in 17 tests; dd `("" "()" "()")` in 25 (the book's 25 steps); ddmax drops only the first parenthesis; the difference `("z*+s/Q,7)2@0_" "(z*+s/Q,7)2@0_" "(")`; `'">'` in 10 tests; `'3/0'`, `(" 3 " " 3 /0" "/0")` and `"1 + 2 * 3  "`. All match. `myeval` needed a small evaluator with Python's rules for these expressions (integer literals without leading zeros, unary and binary operators, `ZeroDivisionError`'s message).
+  - **Not verified:** the model wouldn't reproduce the book's `dd` source verbatim, and downloading its `.py` needs a site off the allowed list, so `dd` follows the chapter's description. The published outputs all match, so a difference in details is unlikely but not ruled out. The maximize and difference test counts have no published values.
+  - **Mistakes of mine, fixed:**
+    - `union` and `set-difference` may share structure with their arguments, and their results were sorted destructively, corrupting index sets and cache keys. The book's maximize and difference results caught it.
+    - `dd` first required the empty input to pass when maximizing; the book only requires it not to fail, which `myeval` needs (`eval("")` is a syntax error).
+    - My first `ddmax` property test claimed one element must go, which isn't what 1-maximal means; it now checks that adding back any missing element stops it passing.
+    - Property tests drew inputs that didn't fail and so checked nothing; inputs are now built to fail.
+    - Two parenthesis slips, a muddled HDD loop, a lambda inside `satisfies`, and a generator that ignored its PRNG.
+  - **Tests:** new self-tests (`tests/delta.lisp`, fixtures and the book's functions in `tests/fixtures-delta.lisp`): the three book examples; 1-minimality, 1-maximality and isolation as properties over 25 random inputs each; caching; lists and vectors; misuse; oracle matching; HDD shapes, dotted lists, circular input; reducing a drawn factor (other draws unchanged), a design factor, into a diagnosis (supported, and replayed with overrides), an HDD form; misuse of `reduce-trial`.
+  - **Docs:** `docs/delta-debugging.md` written in full, every example run, output pasted; `conditions.md` (`reduction-error`), `experiments.md` (`with-factors` and overrides), `diagnosis.md` (`:overrides`) and the index updated. All 205 exported symbols are documented.
+  - **Tests:** 92 bootstrap checks in 13 groups, then 93 self-tests, all passed: three runs after clearing the fasl cache, through `asdf:test-system`, and with `:trials 10` (975 trials). A clean build gives no warnings from cl-falsify. The self-tests take about 7 s.
+  - **Size so far:** 3,649 lines in `src/`, 2,154 in `tests/`, about 2,170 in `docs/`.
+
+- Step 7 (instrumentation and fault localisation) done 2026-12-03. Colin approved instrumenting in the running image, with the originals put back exactly.
+  - New `src/coverage.lisp`: instrumentations, locations and `probe-hit`. A probe sets its site's bit in the running trial's state; when the trial ends, the bits become its `trial-coverage`. A probe whose instrumentation has been taken down records nothing.
+  - New `src/instrument.lisp`:
+    - the tables of evaluated positions: patterns for about 70 standard operators, the walker's own handling of the branching forms, `function`, `lambda`, `flet`, `labels`, `macrolet` (its local macros are left alone), `symbol-macrolet` and the simple `loop`, and `define-evaluated-positions` for your own macros. Forms are never macroexpanded; a form whose operator isn't described is left whole and its operator recorded.
+    - `instrumenting`: reads files or an ASDF system's files with standard syntax and `*read-eval*` false, following `in-package`, entering top-level `progn` and `eval-when`. Each `defun` and `defmethod` defined in the image gets an entry probe and probes in every branch of `if`, `when`, `unless`, `cond`, the six `case`/`typecase` forms, `and`, `or` and `handler-case`, including the branch not taken and "no clause taken". A function is replaced by a compiled lambda through `(setf fdefinition)` and its object put back; a method is redefined and its old method object swapped back with `remove-method` and `add-method` (closer-mop for `generic-function-methods`). A method the image doesn't have is undone at once and signals `instrumentation-error`. Everything is read and walked before anything is installed, and the originals go back in an `unwind-protect`.
+  - New `src/localise.lisp`: `suspiciousness` (Tarantula and DStar as exact rationals, Ochiai as a double-float ranked by its exact square; DStar's `:infinity`), `rank-locations` (ranks every location of the instrumentations involved; ties share the worst position, as Jones and Harrold rank statements) and `hypothesize-locations`.
+  - **Changes elsewhere:** trials carry `instrumented` and `coverage` (not written to logs); observations carry `:instrumented` and `:coverage` (not saved); a hypothesis's prediction may return `:either`, making no claim about a trial, and such trials are kept but neither support nor refute it; a hypothesis may predict from coverage instead of factors, and must then be tested inside its `instrumenting` form.
+  - **Deviations from the plan I proposed:**
+    - Location hypotheses predict that a trial *not* reaching the location passes, and make no claim about trials that reach it. My proposal said they would predict that trials reaching it fail, but a defect is often reached by passing trials (in `mid()` the faulty statement runs in a passing test), so that prediction would be refuted at once for most real defects.
+    - The spectra are not a location hypothesis's first experiment, because they are the data that ranked it; counting them as support would be circular. The hypothesis is checked against them at once, and stays untested until new trials run.
+    - Also probed: function entries, `typecase` and the E- and C- forms, `handler-case` clauses, and the branch not taken.
+    - Call/return traces, listed as an option in the pitch, are not done.
+  - **Checked against the published example:** Figure 1 of Jones and Harrold (ASE 2005, read 2026-12-03). The text extraction scrambles the coverage marks, so the counts were worked out from `mid()`; the published ranks (7 7 7 3 13 2 1 13 13 13 13 13 7) and values (0.5 0.5 0.5 0.63 0 0.71 0.83 0 0 0 0 0 0.5) agree with them. `mid()` ported to Lisp and instrumented gives 5/6, 5/7, 5/8 and 1/2 on the branches holding statements 7, 6, 4 and 1. Ochiai and DStar are checked against their definitions (Zou et al., TSE 2019); no published worked values were found for them.
+  - **Checked on SBCL:** `sb-introspect`'s definition sources come back after the restore; only the order of `generic-function-methods` changes.
+  - **Mistakes of mine, fixed:**
+    - A `cond` clause with no body returns only the primary value, so the walker's pattern lookup lost its "found" flag and treated `let`, `setf` and `quote` as unknown macros. The first smoke test caught it: `mid` got only an entry probe.
+    - A helper's name clashed with one in `statistics.lisp`.
+    - Locations printed function names in the current package, not the definition's.
+    - My test expected `round` to round 0.625 up; it rounds to even.
+  - **Tests:** new self-tests (`tests/localise.lisp`, code to instrument in `tests/fixtures-localise.lisp`): Tarantula's published values and ranks; the formulas' definitions and edge cases; ties; misuse; instrumented code computing what the original does over every handled form, including multiple values through `and` and `or`, a `cond` clause returning its test's value, and a local macro's quoted argument left alone; which branches each call reaches; the originals back after a return, an error and a throw, and a kept instrumented function recording nothing; read errors, missing packages and methods the image doesn't have, leaving nothing changed; the pattern tables; spectra from a run with the published scores; location hypotheses (untested at first, supported by new trials, refuted at once when a failure doesn't reach the location, refused outside `instrumenting`); `:either` in a `fails-when` rule, through test and replay.
+  - **Docs:** `docs/fault-localisation.md` written in full, every example run, output pasted; `conditions.md` (`instrumentation-error`), `experiments.md` (the trial readers), `diagnosis.md` (`:either`, coverage predictions, observations) and the index updated. All 235 exported symbols are documented.
+  - **Tests:** 92 bootstrap checks in 13 groups, then 105 self-tests, all passed: three runs after clearing the fasl cache, through `asdf:test-system`, and with `:trials 10` (1,095 trials). A clean build gives no warnings from cl-falsify. The self-tests take about 8 s. SBCL 2.6.11 only; LispWorks not yet tried.
+  - **Size so far:** 4,570 lines in `src/`, 2,560 in `tests/`, about 2,610 in `docs/`.
+
+- Step 8 (ASDF and CI) done 2026-12-03.
+  - New `src/ci.lisp`:
+    - `test-system` runs a designator (as `run` takes it, or a string `"PACKAGE::NAME"` naming an existing symbol, so an `.asd` file can name tests before their package exists), prints the report, writes the report data to `:report-file` if given, then checks the thresholds. If one is exceeded, it signals `thresholds-exceeded` (unless `:errorp nil`). Returns the report and the violations.
+    - Thresholds limit how many tests may end each way: their verdict (`:falsified`, `:flaky`, `:inconclusive`), or, for a test without one, its status (`:errored` from an experiment hook, `:exited`, `:skipped`, `:pending`). `*thresholds*` allows 0 of the first five and any number of skipped or pending tests; given thresholds override it key by key. A run that didn't finish always fails.
+    - `check-thresholds`, `write-report-file` and `read-report-file` (standard syntax, `*read-eval*` false, UTF-8).
+  - **Changes elsewhere:** `report-sexp` takes `:thresholds`, adding `:thresholds` and `:violations` at the end (the format stays 3, since `getf` readers are unaffected). cl-falsify's own `test-op` now runs the bootstrap and then `test-system` on the self-tests, so it fails through `thresholds-exceeded` like any user's.
+  - **Checked by hand on SBCL 2.6.11:** a throwaway system whose `.asd` calls `test-system` by string, run with `sbcl --non-interactive` and `asdf:test-system`. With a falsified test it printed the report and the violation, wrote the report file with its violations, and exited with status 1. With `:thresholds (list :falsified 1)` it printed "Within thresholds." and exited with status 0. Not part of the self-tests, since starting another Lisp isn't portable. LispWorks not yet tried.
+  - **Choices made in the step, flagged:**
+    - Violation lines name tests in full (package-qualified) wherever they're printed, so a CI log is unambiguous; the rest of the report prints in the current package, as before.
+    - Thresholds are counts, not fractions.
+    - No environment variables for CI (seed, trials or report path); the seed is in the report, and `test-system` takes `:seed` to rerun one.
+  - **A mistake of mine, fixed:** a self-test expected the violation line to name the test in the current package.
+  - **Tests:** new self-tests (`tests/ci.lisp`, with a fixture suite holding one test ending each way): the default thresholds (skipped and pending don't count; a failed experiment hook does), given thresholds and `*thresholds*`, an incomplete run, misuse, `test-system` signalling after writing the file, returning without `:errorp`, `:seed` and `:trials`, string designators (nothing interned), the printed outcome, and report files (round trip, a file that isn't a report, `#.` not evaluated).
+  - **Docs:** `docs/asdf.md` written in full, every example run, output pasted; `conditions.md` (`thresholds-exceeded`), `core.md` (`report-sexp`'s `:thresholds`) and the index updated. All 243 exported symbols are documented.
+  - **Tests:** 92 bootstrap checks in 13 groups, then 114 self-tests, all passed and within thresholds: three runs after clearing the fasl cache, through `asdf:test-system`, and with `:trials 10` (1,185 trials). A clean build gives no warnings from cl-falsify. The self-tests take about 8 s.
+  - **Size so far:** 4,738 lines in `src/`, 2,707 in `tests/`, about 2,830 in `docs/`.
+
+- Change to step 6, 2026-12-03 (Colin's decision, after step 8): a reduction's own trials no longer count as support for its hypothesis, for the reason step 7 gave for location hypotheses: they are what chose it.
+  - `reduce-trial` with a diagnosis still states a `:ddmin` hypothesis with its prediction, checked at once against the observations. Instead of an experiment, a note in the notebook gives how many trials the reduction ran and how many resolved, and says they don't count as support. The hypothesis stays `:untested` until `test-hypothesis` runs new trials.
+  - `reduce-trial`'s plist gains `:trials`, every trial the reduction ran, in order, so they can still be inspected.
+  - Nothing put `:overrides` into a diagnosis experiment's trials any more, so saving and replaying them was removed from `src/diagnosis.lisp`. Replay still runs trials one at a time. `run-trial`'s overrides remain: `reduce-trial` runs its candidates with them.
+  - **Tests:** `reduce-drawn-factor` checks the other draws through `:trials`; `reduce-into-diagnosis` now checks that the hypothesis is untested with no experiment, that the note is in the notebook, that new trials support it, and that the replay matches.
+  - **Docs:** `delta-debugging.md` (`reduce-trial`, with its example rerun) and `diagnosis.md` (experiment trials) updated.
+  - **Tests:** 92 bootstrap checks, then 114 self-tests, all passed and within thresholds: three runs after a forced rebuild, through `asdf:test-system`, and with `:trials 10` (1,185 trials). No build warnings.
+
+- Step 9 (converters) done 2026-12-03 for **Parachute only**; RT, FiveAM, 1am and lisp-unit put off until later (Colin's decision).
+  - **Read first, from GitHub (on the allowed list):** Parachute's `package.lisp` (exports), `tester.lisp` (assertion lambda lists), `toolkit.lisp` (`maybe-quote`, `geq`), `test.lisp` (`define-test`'s options and nesting) and `result.lisp` (comparison order, multiple values, `finish`), commit 9a6679e of 2025-08-13. The repository is archived and has moved to Codeberg. Parachute's own `example.lisp` was downloaded as data to convert.
+  - New `src/convert.lisp`: `convert-file` reads the file as text, with a stub `PARACHUTE` package exporting Parachute's 92 symbols (checked against its package.lisp: none missing, none extra) (made and deleted; an existing package of that name is used and left alone), and temporary packages for the ones the file defines or names that don't exist (deleted afterwards). Top-level forms are copied exactly, comments included, unless they hold Parachute; `defpackage` is reprinted without Parachute; `define-test` is translated (table in `docs/converters.md`); anything else is commented out under `;;; FALSIFY-CONVERT left as it was:` with the reason, and translations that differ get `;;; FALSIFY-CONVERT note:` lines. Returns the output path and the issues.
+  - **Translation details taken from Parachute's source:** `is` quotes a bare-symbol comparator and evaluates any other form, and calls it as (comparator value expected), so comparators whose argument order matters are wrapped (and a comparator form is bound once, outside the wrapper); `isnt` keeps the expected value evaluated first; `is-values` compares positionally and needs the same count; `fail`'s type defaults to `error` and isn't evaluated; descriptions are FORMAT controls.
+  - **Checked against real Parachute:** Parachute and its four dependencies (documentation-utils, form-fiddle, trivial-indent: zlib; trivial-custom-debugger: MIT) were cloned from GitHub into a scratch folder and loaded only in a separate SBCL image, never into cl-falsify. `tests/parachute/sample.lisp` (34 one-assertion tests) was run there; every converted test reaches the same outcome. The clones are verified only by git's own object hashes; no published checksum covers them.
+  - **A bug the comparison caught:** Parachute exports plain words such as `value`, `expected`, `name` and `result`, so in a package using Parachute they are its symbols; the first version refused a test whose lambda had a parameter named `expected`. They are now renamed to the package's own symbols; Parachute's API is still refused where it is called or named with `#'`, its special variables anywhere, and any untranslated name written with a `parachute:` prefix.
+  - **Mistakes of mine, fixed:** `alexandria:switch` can't take a list of keys in one clause; `setf` of `getf` on a loop variable lost the first pass's data; a misplaced declaration; a parenthesis count; trailing blank lines piling up; a stray `~` in a message; `~:P` reusing the printed string, giving "1 seconds".
+  - **The mutation check:** with `is-less-passes` rewritten to pass the expected value first, the comparison self-test reports it as a mismatch, so the test can fail.
+  - **Tests:** new self-tests (`tests/convert.lisp`; the sample is converted and loaded when the file loads, since defining tests during a run is refused): outcomes against Parachute's, the output text (package, kept comments, string names, suites, nesting, comparator order), every kind of form left as it was or noted (16 cases), the stub made and deleted and an existing one left alone, misuse.
+  - **Docs:** new `docs/converters.md` (the translation table, what is noted and left, remaining differences, an example run against the library); the index updated. All 244 exported symbols are documented.
+  - **Tests:** 92 bootstrap checks in 13 groups, then 119 self-tests, all passed and within thresholds: three runs after clearing the fasl cache, through `asdf:test-system`, and with `:trials 10` (1,235 trials). A clean build gives no warnings from cl-falsify.
+  - **Size so far:** 5,466 lines in `src/`, 2,949 in `tests/`, about 3,020 in `docs/`.
+
+- Two defect fixes, 2026-12-04 (Colin's go-ahead, found while preparing step 10; step 10 itself not started):
+  - **`binomial-upper-bound` exhausted the heap** with many failures (84 of 100 consed 1.2 GB; larger counts crashed SBCL's default 1 GB heap), because the CDF was summed in rationals whose gcd normalisation kept huge numbers live. It now bisects on dyadic rationals and compares the CDF with 1 − confidence in integers (`binomial-cdf-exceeds-p`), stopping once the sum exceeds it, and rounds the result up to the next double so the bound is never understated. 84 of 100: 0.00 s and 9 MB (was 0.75 s, 1,178 MB); 280 of 300: 0.04 s (was 4.1 s, 1,549 MB). Values agree with the old code to within 1 ulp. **Still open:** time grows roughly with N² (31 s for 9,000 of 10,000, no crash). A double-precision method above an exported `*exact-bound-limit*` (default 1,000, to be validated on LispWorks) is planned for v0.2 (Colin's decision, 2026-12-04; details in the pitch's roadmap).
+  - **The converter ignored a `defpackage`'s `:nicknames`,** so a file selecting its package by nickname (as array-utils' tests do) gave a wrong "isn't defined" note and read its forms in a different package. The temporary package now gets the nicknames not already in use. Issues are now returned in line order.
+  - **Mistake of mine, fixed:** the first version of the new bound rounded to nearest, which could understate it; the new defining-property test caught it.
+  - **Tests:** `clopper-pearson-defining-property` (40 random cases against the exact rational CDF, on both sides of the bound), `clopper-pearson-many-failures` (values, and under 300 MB consed on SBCL), `parachute-nicknames` (fails on the old converter on both counts, passes on the new).
+  - **Docs:** `evidence.md` (how the bound is computed, with timings) and `converters.md` (nicknames, issue order).
+  - **Tests:** 92 bootstrap checks, then 122 self-tests, all passed and within thresholds: three runs after clearing the fasl cache, through `asdf:test-system`, and with `:trials 10` (1,295 trials). A clean build gives no warnings.
+
+- Step 10 (dogfooding) done 2026-12-04 on punycode 20260101, lru-cache 20261129 and array-utils 20260101 (Colin's choice), from Quicklisp dist 2026-11-29, still the latest. Findings: `claude/cl-falsify/dogfooding/2026-12-04-step-10.md`.
+  - **Sources:** the three, and Parachute 20261129 with its four dependencies, downloaded from beta.quicklisp.org into a scratch folder; all eight match `releases.txt` in size, MD5 and content SHA-1 (the SHA-1 of the files concatenated in sorted path order). Not verified end to end: the dist's index files are unsigned. All zlib. cl-falsify's environment unchanged; the converted tests and scripts were kept out of cl-falsify (Colin's decision).
+  - **Conversion:** the three Parachute files converted with 1, 2 and 9 issues; checks 54, 66 and 100, the same as Parachute ran; outcomes the same as under real Parachute (in a separate image). array-utils needed one macro hand-ported (below). The nickname fix of earlier today worked on array-utils' real file.
+  - **A library defect found:** lru-cache's `lru-cache-clear` breaks its docstring's guarantee (a cleared cache gives ids (1 2 3 0), a fresh one (0 1 2 3)), and the release's own suite fails 2 checks on it. An experiment over size and pushes put the effect on size (Fisher p = 6.5e-8; pushes p = 1); the diagnosis refuted the competing hypothesis from an existing observation and supported "clear numbers the ring from the head" in two experiments. A candidate fix, tried in scratch only, passes everything. Not reported upstream.
+  - **New properties written with cl-falsify,** all corroborated: punycode round trips (strings and domains), an lru-cache model test replacing its unseeded `cl:random` loop, and array-utils' push/pop at a position. A planted bug in the model was found in 72 of 300 trials, and `reduce-trial` cut its input from 27 operations to 3.
+  - **Findings about cl-falsify, not fixed (they need Colin's decisions):** the converter doesn't flag tests calling a macro it left out (array-utils' `same`; the 12 tests then error); a broken test gets the same verdict as a falsified claim; the notebook printed `#1=` labels for structure `compile-file` likely merged; failures from `cl:random` are judged flaky and can't be seeded portably; fault localisation tied three functions for a defect in a branch-free loop; converted tests named after library symbols could clash (not observed).
+  - **Mistakes of mine, fixed:** compared Quicklisp's content SHA-1 with the archive's own SHA-1; ran Parachute's tests by symbol instead of by package; treated `diagnosis-conclusion`'s names as hypothesis objects.
+  - The book's running examples were already ported and checked in step 6.
+  - **All six cl-falsify findings left for v0.2** (Colin's decision, 2026-12-04); listed in the pitch's roadmap.
+
+- Step 11 (docs) done 2026-12-04. **The plan's steps for v0.1 are done**; the `.asd` version is still 0.0.1, unchanged until Colin asks.
+  - **Every example run:** a workspace-only tool (`extract.py`, `run-examples.lisp`, `run-all.sh`) runs each docs page's `lisp` blocks in order in a fresh SBCL and compares the `=>` values and following printed output with the page, masking times and addresses. It found 7 examples that weren't self-contained (variables or a package set up only in the prose), one value shown wrongly (`hdd`'s second value missing) and one hand-shortened result showing a wrong trial status (`reduce-trial`'s); all fixed. All 114 blocks, the README's included, now match. Two README blocks run separately: the `.asd` snippet (the pattern step 8 checked by hand) and `(asdf:test-system "cl-falsify")`.
+  - **Examples added to the 44 entries that had none** (core 16, conditions 9, diagnosis 7, experiments 5, and `*confidence*`, `*thresholds*`, `current-instrumentation`), each run, output pasted. One showed a docs error: `fails-when`'s entry called a rule a function, but it is a `failure-rule` structure that can't be called; the entry is corrected, not the library. The "Entries are brief for now" notes are gone, and the index says how examples were run.
+  - **New self-tests** (`tests/docs.lisp`): `docs-cover-exports` (every external symbol has an entry with an example; a condition's readers may be named in its entry, and a reader entry may use its condition's example) and `docs-coverage-catches` (the parser on a page written in the test). With an extra exported symbol and a copy of the docs missing one example, `docs-cover-exports` fails on both.
+  - **New `README.md`** (296 lines): features, a quick start (a corroborated and a falsified test, the failing input reduced from `(9 8 3 0 5 0)` to `(5 0)`, a supported hypothesis), the method, verdicts, experiments and statistics, ASDF and CI, the converter, robust programming, portability (SBCL 2.6.11 only, with the implementation-dependent behaviour seen), limits, dogfooding, running the tests, prior art, and "About this library". **New `LICENSE`:** MIT, as for cl-residue.
+  - **A gap against the pitch, stated:** wall-clock timeouts (section 6, optional through bordeaux-threads) were never built. The README's limits say so, and the `.asd` comment that said they "will be optional" now says they aren't implemented.
+  - **A mistake of mine, fixed:** the README first credited DStar to Wong et al. from memory; it now cites Zou et al. (TSE 2019), which step 7 read.
+  - **Tests:** 92 bootstrap checks in 13 groups, then 124 self-tests, all passed and within thresholds: three runs after clearing the fasl cache, through `asdf:test-system`, and with `:trials 10` (1,315 trials). A clean build gives no warnings.
+  - **Size:** 5,494 lines in `src/`, 3,112 in `tests/`, about 3,360 in `docs/` and 296 in the README: about 8,600 lines of code and tests, over the top of the pitch's 4,500–7,000 estimate by about a quarter.
+
+- README revisions after Colin's review, 2026-12-04:
+  - The opening and "The method" credit Zeller with Scientific Debugging, which applies the scientific method, with delta debugging and statistical fault localisation as its tools, not with the method itself.
+  - The note on the Haskell `falsify` moved to the end of the intro, as an aside.
+  - "Robust programming" now explains how cl-falsify helps users test for Bishop's principles (drawn and replayed hostile input, misuse as a claim, failures that don't stop the run, visible error paths, honest verdicts on intermittent failures, and a hand-written check for dangerous implements, with a run example), before how cl-falsify follows them itself.
+  - The example tool now reads fences indented inside list items. All 120 example blocks, the README's included, match.
+  - **Explicit targeting of dangerous implements added to v0.2** as an optional feature that needs brainstorming first (Colin's decision); the open questions are in the pitch's roadmap.
+  - **A Roadmap section,** before "About this library": everything planned for v0.2 or later (the large-N bound, the six dogfooding fixes, dangerous implements, wall-clock timeouts, the book's later chapters, call/return traces, performance experiments, child-image trials and change isolation, the other converters). "What dogfooding found" points to it. **Wall-clock timeouts added to the plan** for v0.2 or later (Colin's decision), and **call/return traces kept on it** as important (Colin's decision).
+
+- **Version 0.1.0, a git repository and an archive,** 2026-12-04 (Colin's request).
+  - The pitch, the novelty survey and the step 10 dogfooding report are copied unchanged into `notes/` (`pitch.md`, `survey.md`, `dogfooding-2026-12-04.md`); `progress.md` stays at the top. Their references to Project paths (`claude/...`) are left as written. The README's "About this library" says where they are.
+  - `:version` in `cl-falsify.asd` changed from "0.0.1" to "0.1.0". After clearing the fasl cache, `asdf:test-system` passes: 92 bootstrap checks, then 124 self-tests.
+  - New `CHANGELOG.md` following Keep a Changelog 1.1.0 (the version keepachangelog.com redirects to) and Semantic Versioning 2.0.0: an empty `Unreleased` section, `[0.1.0] - 2026-12-04` with an `Added` list, and comparison and tag links to `github.com/thephoeron/cl-falsify`. 0.0.1 was never released, so it isn't listed.
+  - Added `.gitignore` (`*.fasl`, `*~`). `git init -b main` in the working copy (`/home/claude/cl-falsify`, which `~/quicklisp/local-projects/cl-falsify` links to). One initial commit, authored by Claude, crediting Colin as orchestrator, tagged `v0.1.0`. Remote `origin` set to `https://github.com/thephoeron/cl-falsify.git`; **nothing pushed.**
+  - The archive `cl-falsify-0.1.0.tar.gz` was made with `git archive` from the tag, under a `cl-falsify-0.1.0/` prefix.
+  - The workspace is temporary, so the repository lasts only as long as this session's container. The Project docs and the archive are the durable copies.
+
+## Source files
+
+Kept as project docs, since the workspace is temporary:
+
+- `claude/cl-falsify/progress.md`
+- `claude/cl-falsify/README.md`
+- `claude/cl-falsify/CHANGELOG.md`
+- `claude/cl-falsify/LICENSE`
+- `claude/cl-falsify/cl-falsify.asd`
+- `claude/cl-falsify/src/package.lisp`
+- `claude/cl-falsify/src/conditions.lisp`
+- `claude/cl-falsify/src/registry.lisp`
+- `claude/cl-falsify/src/random.lisp`
+- `claude/cl-falsify/src/statistics.lisp`
+- `claude/cl-falsify/src/predictions.lisp`
+- `claude/cl-falsify/src/coverage.lisp`
+- `claude/cl-falsify/src/experiments.lisp`
+- `claude/cl-falsify/src/trials.lisp`
+- `claude/cl-falsify/src/log.lisp`
+- `claude/cl-falsify/src/runner.lisp`
+- `claude/cl-falsify/src/evidence.lisp`
+- `claude/cl-falsify/src/report.lisp`
+- `claude/cl-falsify/src/diagnosis.lisp`
+- `claude/cl-falsify/src/delta.lisp`
+- `claude/cl-falsify/src/instrument.lisp`
+- `claude/cl-falsify/src/localise.lisp`
+- `claude/cl-falsify/src/ci.lisp`
+- `claude/cl-falsify/src/convert.lisp`
+- `claude/cl-falsify/tests/package.lisp`
+- `claude/cl-falsify/tests/bootstrap.lisp`
+- `claude/cl-falsify/tests/skeleton.lisp`
+- `claude/cl-falsify/tests/probes.lisp`
+- `claude/cl-falsify/tests/bootstrap-core.lisp`
+- `claude/cl-falsify/tests/fixtures.lisp`
+- `claude/cl-falsify/tests/fixtures-experiments.lisp`
+- `claude/cl-falsify/tests/fixtures-evidence.lisp`
+- `claude/cl-falsify/tests/fixtures-diagnosis.lisp`
+- `claude/cl-falsify/tests/fixtures-delta.lisp`
+- `claude/cl-falsify/tests/fixtures-localise.lisp`
+- `claude/cl-falsify/tests/core.lisp`
+- `claude/cl-falsify/tests/experiments.lisp`
+- `claude/cl-falsify/tests/evidence.lisp`
+- `claude/cl-falsify/tests/diagnosis.lisp`
+- `claude/cl-falsify/tests/delta.lisp`
+- `claude/cl-falsify/tests/localise.lisp`
+- `claude/cl-falsify/tests/ci.lisp`
+- `claude/cl-falsify/tests/convert.lisp`
+- `claude/cl-falsify/tests/docs.lisp`
+- `claude/cl-falsify/tests/parachute/sample.lisp`
+- `claude/cl-falsify/docs/README.md`, `conditions.md`, `core.md`, `experiments.md`, `evidence.md`, `diagnosis.md`, `delta-debugging.md`, `fault-localisation.md`, `asdf.md`, `converters.md`
