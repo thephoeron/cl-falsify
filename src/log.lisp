@@ -26,7 +26,7 @@
       (with-open-file (stream path :direction :output
                                    :if-exists (if append :append :supersede)
                                    :if-does-not-exist :create
-                                   :external-format :utf-8)
+                                   :element-type 'character :external-format :utf-8)
         (unless append
           (write-log-form stream (list :log 1 :seed seed)))
         (funcall function stream))))
@@ -70,7 +70,7 @@ to the trial's plist, or NIL and NIL if there is no such file.  A form cut
 short at the end (a run killed while writing) is ignored."
   (if (not (probe-file path))
       (values nil nil)
-      (with-open-file (stream path :external-format :utf-8)
+      (with-open-file (stream path :element-type 'character :external-format :utf-8)
         (with-standard-io-syntax
           (let ((*read-eval* nil)
                 (table (make-hash-table :test 'equal))

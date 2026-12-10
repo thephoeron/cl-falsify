@@ -103,7 +103,7 @@ whose entry has no example."
   (let ((path (merge-pathnames (format nil "cl-falsify-docs-~D.md" (random 1000000000)) (uiop:temporary-directory))))
     (unwind-protect
          (progn
-           (with-open-file (s path :direction :output :if-exists :supersede :external-format :utf-8)
+           (with-open-file (s path :direction :output :if-exists :supersede :element-type 'character :external-format :utf-8)
              (format s "# Page~%~%## some-condition~%~%**Kind:** condition type.~%~%Readers: `some-condition-slot`.~%~%```lisp~%(x)~%```~%~%### alpha, \\*beta\\*~%~%**Kind:** functions.~%~%### gamma~%~%See elsewhere.~%"))
            (let ((sections (docs-sections path)))
              (falsify:expect-equal '((2 ("SOME-CONDITION")) (3 ("ALPHA" "*BETA*")) (3 ("GAMMA")))

@@ -611,6 +611,13 @@ or :LOCAL-NICKNAMES, or NIL if it doesn't mention Parachute."
                                  (t (list o))))))
         (and changed (list* (first form) (second form) options))))))
 
+(defun defpackage-text (form package)
+  "A DEFPACKAGE form's text, laid out by hand with each option on its own
+line, so the output doesn't depend on the implementation's pretty printer."
+  (format nil "(~A ~A~{~%~A~})"
+          (printed (first form) package) (printed (second form) package)
+          (mapcar (lambda (o) (indented (printed o package) 2)) (cddr form))))
+
 (defun parachute-use-outside-tests (conv form text start end)
   "Why the top-level FORM can't be copied as it is, or NIL: it calls or names
 Parachute's API, uses its special variables, or names Parachute with a
@@ -684,7 +691,7 @@ where K is :NOTE (translated, with a difference worth knowing) or :LEFT
                       (conversion-tests conv))
              ;; Second pass: write.
              (with-open-file (out output :direction :output :if-exists :supersede :if-does-not-exist :create
-                                         :external-format :utf-8)
+                                         :element-type 'character :external-format :utf-8)
                (format out ";;;; Converted from Parachute by cl-falsify.  Read every FALSIFY-CONVERT line:~%~
                             ;;;; \"note\" marks a translation that differs in a way worth knowing, and~%~
                             ;;;; \"left as it was\" marks a form commented out because it can't be translated.~%~%")
@@ -723,7 +730,7 @@ where K is :NOTE (translated, with a difference worth knowing) or :LEFT
                           (if rewritten
                               (progn (note-issue conv :note line nil "Parachute was removed from the package definition.")
                                      (format out "~A~A" (issue-comments "note" (list "Parachute was removed from this package definition."))
-                                             (printed rewritten (getf s :package))))
+                                             (defpackage-text rewritten (getf s :package))))
                               (write-string original out))))
                        ((parachute-use-outside-tests conv form text (getf s :start) (getf s :end))
                         (let ((why (parachute-use-outside-tests conv form text (getf s :start) (getf s :end))))

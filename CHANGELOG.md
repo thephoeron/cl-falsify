@@ -9,6 +9,16 @@ any minor release. Planned work is listed in the README's Roadmap.
 
 ## [Unreleased]
 
+### Fixed
+
+- Report files, run logs and saved diagnoses failed to open on LispWorks,
+  whose default character element type can be `base-char`. They are now
+  opened with element type `character`, so they can be read on LispWorks
+  and can hold any character.
+- `convert-file` laid out a rewritten `defpackage` with the
+  implementation's pretty printer, so its output differed between Lisps.
+  It now puts each option on its own line on every implementation.
+
 ## [0.1.0] - 2026-12-04
 
 The first release.

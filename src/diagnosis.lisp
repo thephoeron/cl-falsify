@@ -604,7 +604,7 @@ functions aren't included; each trial's predicted outcome is."
   (check-argument 'save-diagnosis 'path path '(or string pathname) "a pathname designator")
   (let ((data (diagnosis-sexp d)))
     (with-open-file (s path :direction :output :if-exists :supersede :if-does-not-exist :create
-                            :external-format :utf-8)
+                            :element-type 'character :external-format :utf-8)
       (with-standard-io-syntax
         (let ((*print-readably* t) (*read-eval* nil))
           (prin1 data s)
@@ -644,7 +644,7 @@ symbols must exist.  Its hypotheses have no prediction functions, but
 REPLAY-DIAGNOSIS works on it."
   (check-argument 'load-diagnosis 'path path '(or string pathname) "a pathname designator")
   (let ((data (handler-case
-                  (with-open-file (s path :external-format :utf-8)
+                  (with-open-file (s path :element-type 'character :external-format :utf-8)
                     (with-standard-io-syntax
                       (let ((*read-eval* nil)) (read s))))
                 (file-error (c) (error 'invalid-argument :operator 'load-diagnosis :name 'path :value path
