@@ -262,20 +262,40 @@ allows:
 ## Portability
 
 cl-falsify is written in ANSI Common Lisp, and depends on alexandria,
-closer-mop and UIOP. It has been tested on **SBCL 2.6.11 only**;
-LispWorks 8.1 is the next to try. Behaviour that depends on the
-implementation, as seen on SBCL:
+closer-mop and UIOP. The full test suite (92 bootstrap checks, then 124
+self-tests) passes on:
+
+| Implementation | Platform | Result |
+|---|---|---|
+| SBCL 2.6.11 | Linux x86-64 | passes (0.1.0) |
+| SBCL 2.6.11 | Windows 11 x86-64 | passes (2026-12-10) |
+| LispWorks 8.1.2 (64-bit) | Windows 11 x86-64 | passes (2026-12-10) |
+
+Before the fixes released after 0.1.0, 8 self-tests failed on LispWorks
+8.1. They failed on opening UTF-8 files and on the converter's layout of
+`defpackage`; see the [changelog](CHANGELOG.md). Other implementations
+haven't been tested.
+
+Behaviour that depends on the implementation:
 
 - Stack exhaustion is a catchable `storage-condition`, more than once in
-  an image: SBCL re-arms its guard page after unwinding. ANSI allows but
-  doesn't require this.
-- `return-from` a block whose extent has ended signals `control-error`;
-  the standard leaves it undefined.
+  an image. SBCL signals `sb-kernel::control-stack-exhausted` and re-arms
+  its guard page after unwinding. LispWorks signals
+  `conditions:stack-allocation-overflow`. ANSI allows this but doesn't
+  require it.
+- `return-from` a block whose extent has ended signals `control-error` on
+  SBCL and `simple-error` on LispWorks. The standard leaves it undefined.
 - Restoring an instrumented method puts the original method object back,
-  but the order of `generic-function-methods` may change.
+  but the order of `generic-function-methods` may change. It does change
+  on both SBCL and LispWorks.
 - With `*print-readably*` and `*read-eval*` both true, SBCL prints a hash
-  table as `#.(...)`, which can't be read back safely; diagnoses are saved
-  with `*read-eval*` false, so such values are marked unreadable.
+  table as `#.(...)`, which can't be read back safely. LispWorks signals
+  `print-not-readable` instead. Diagnoses are saved with `*read-eval*`
+  false, so on both such values are marked unreadable.
+- LispWorks's default character element type can be `base-char`, so
+  cl-falsify opens its files with element type `character`. Code that
+  opens files itself, for instance to write report data, should do the
+  same.
 
 ## Limits
 
