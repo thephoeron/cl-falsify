@@ -90,9 +90,15 @@ thresholds." and exits with status 0.
 
 **Implementation note.** The exit status comes from the Lisp, not from
 cl-falsify. SBCL 2.6.11, given `--non-interactive`, exits with status 1 on
-an unhandled error; that was checked. LispWorks hasn't been checked yet.
-Its behaviour depends on how it is started and whether the debugger is
-disabled.
+an unhandled error; that was checked. LispWorks 8.1.2 on Windows was
+checked the same way, started as `lispworks-8-1-0-x64-windows.exe -build
+script.lisp` with a script that loads Quicklisp and the demo system and
+calls `(asdf:test-system "demo")`. It printed the same report and wrote
+`test-report.sexp`. It then printed a backtrace and a summary of memory,
+ending "Quitting because of error:" and the error's message, and exited
+with status 127. Within thresholds it exited with status 0. Started some
+other way, for instance from the IDE or with the debugger enabled,
+LispWorks may stop in the debugger instead.
 
 ---
 
