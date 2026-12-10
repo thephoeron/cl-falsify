@@ -476,8 +476,11 @@ the code under test, which was compiled once already."
       (:method
        (let* ((gf (fdefinition name))
               (before (copy-list (c2mop:generic-function-methods gf))))
-         (handler-bind ((warning #'muffle-warning))
-           (funcall (compile-quietly `(lambda () ,form))))
+         ;; On LispWorks, DEFMETHOD records where the method was defined, and
+         ;; the record would outlive the restore; the original's is left alone.
+         (let (#+lispworks (dspec:*record-source-files* nil))
+           (handler-bind ((warning #'muffle-warning))
+             (funcall (compile-quietly `(lambda () ,form)))))
          (let* ((after (c2mop:generic-function-methods gf))
                 (added (set-difference after before))
                 (replaced (set-difference before after)))

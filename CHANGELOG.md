@@ -18,6 +18,11 @@ any minor release. Planned work is listed in the README's Roadmap.
 - `convert-file` laid out a rewritten `defpackage` with the
   implementation's pretty printer, so its output differed between Lisps.
   It now puts each option on its own line on every implementation.
+- On LispWorks, instrumenting a method left an extra source-location
+  record behind after the original was restored. It named the file being
+  loaded when the instrumentation ran, so Find Source could open the wrong
+  file. Instrumented methods are now installed without recording a
+  location.
 
 ## [0.1.0] - 2026-12-04
 

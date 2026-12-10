@@ -60,11 +60,10 @@ afterwards still runs, but records nothing.
   `sb-introspect`), but `generic-function-methods` may then list a generic
   function's methods in another order, which the standard leaves
   unspecified anyway. In LispWorks 8.1.2 (checked with
-  `dspec:find-dspec-locations`), a function's record survives unchanged.
-  The original method objects come back, in another order. But a method's
-  records keep an extra entry, listed first, added when the instrumented
-  method was installed. It names the file that was being loaded when the
-  instrumentation ran, so the editor's Find Source may go there first.
+  `dspec:find-dspec-locations`), a function's and a method's records
+  survive unchanged. Instrumented methods are installed with
+  `dspec:*record-source-files*` bound to false, so no record is added for
+  them. The original method objects come back, in another order.
 
 **The formulas.** For a location, f and p count the failing and passing
 trials that reached it, and F and P count all the failing and passing

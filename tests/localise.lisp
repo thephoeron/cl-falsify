@@ -188,6 +188,14 @@ reaching them as the published tests reach the statements."
     (falsify:expect (eq mid #'mid) "after a return")
     (falsify:expect (null (set-exclusive-or methods (closer-mop:generic-function-methods #'sample-describe)))
                     "the same method objects")
+    #+lispworks
+    ;; Checked against the file, not a snapshot: an earlier test's
+    ;; instrumentation may already have left a stray record.
+    (falsify:expect (every (lambda (record)
+                             (and (pathnamep (second record))
+                                  (equal (truename (second record)) (truename (localise-fixture-file)))))
+                           (dspec:find-dspec-locations '(method sample-describe (integer))))
+                    "LispWorks: the method's source records name only its file")
     (ignore-errors (falsify:instrumenting ((localise-fixture-file)) (error "inside")))
     (falsify:expect (eq mid #'mid) "after an error")
     (catch 'out (falsify:instrumenting ((localise-fixture-file)) (throw 'out nil)))
