@@ -88,7 +88,7 @@ PATH."
   (check-argument 'write-report-file 'path path '(or string pathname) "a pathname designator")
   (let ((data (report-sexp report :thresholds thresholds)))
     (with-open-file (s path :direction :output :if-exists :supersede :if-does-not-exist :create
-                            :element-type 'character :external-format :utf-8)
+                            :element-type 'character :external-format uiop:*utf-8-external-format*)
       (with-standard-io-syntax
         (let ((*print-readably* t) (*read-eval* nil))
           (prin1 data s)
@@ -100,7 +100,7 @@ PATH."
 *READ-EVAL* false, so reading runs no code."
   (check-argument 'read-report-file 'path path '(or string pathname) "a pathname designator")
   (let ((data (handler-case
-                  (with-open-file (s path :element-type 'character :external-format :utf-8)
+                  (with-open-file (s path :element-type 'character :external-format uiop:*utf-8-external-format*)
                     (with-standard-io-syntax
                       (let ((*read-eval* nil)) (read s))))
                 (error (c) (error 'invalid-argument :operator 'read-report-file :name 'path :value path

@@ -691,7 +691,7 @@ where K is :NOTE (translated, with a difference worth knowing) or :LEFT
                       (conversion-tests conv))
              ;; Second pass: write.
              (with-open-file (out output :direction :output :if-exists :supersede :if-does-not-exist :create
-                                         :element-type 'character :external-format :utf-8)
+                                         :element-type 'character :external-format uiop:*utf-8-external-format*)
                (format out ";;;; Converted from Parachute by cl-falsify.  Read every FALSIFY-CONVERT line:~%~
                             ;;;; \"note\" marks a translation that differs in a way worth knowing, and~%~
                             ;;;; \"left as it was\" marks a form commented out because it can't be translated.~%~%")

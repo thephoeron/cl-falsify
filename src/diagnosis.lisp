@@ -604,7 +604,7 @@ functions aren't included; each trial's predicted outcome is."
   (check-argument 'save-diagnosis 'path path '(or string pathname) "a pathname designator")
   (let ((data (diagnosis-sexp d)))
     (with-open-file (s path :direction :output :if-exists :supersede :if-does-not-exist :create
-                            :element-type 'character :external-format :utf-8)
+                            :element-type 'character :external-format uiop:*utf-8-external-format*)
       (with-standard-io-syntax
         (let ((*print-readably* t) (*read-eval* nil))
           (prin1 data s)
@@ -644,15 +644,17 @@ symbols must exist.  Its hypotheses have no prediction functions, but
 REPLAY-DIAGNOSIS works on it."
   (check-argument 'load-diagnosis 'path path '(or string pathname) "a pathname designator")
   (let ((data (handler-case
-                  (with-open-file (s path :element-type 'character :external-format :utf-8)
+                  (with-open-file (s path :element-type 'character :external-format uiop:*utf-8-external-format*)
                     (with-standard-io-syntax
                       (let ((*read-eval* nil)) (read s))))
                 (file-error (c) (error 'invalid-argument :operator 'load-diagnosis :name 'path :value path
                                                          :expected (format nil "a readable file (~A)" (safe-condition-text c))))
-                (reader-error (c) (error 'invalid-argument :operator 'load-diagnosis :name 'path :value path
-                                                           :expected (format nil "a file whose packages exist (~A)" (safe-condition-text c))))
                 (end-of-file () (error 'invalid-argument :operator 'load-diagnosis :name 'path :value path
-                                                         :expected "a complete diagnosis file")))))
+                                                         :expected "a complete diagnosis file"))
+                ;; ERROR, not READER-ERROR: for a missing package CCL and ECL
+                ;; signal errors that aren't READER-ERRORs.
+                (error (c) (error 'invalid-argument :operator 'load-diagnosis :name 'path :value path
+                                                    :expected (format nil "a file whose packages exist (~A)" (safe-condition-text c)))))))
     (handler-case (diagnosis-from-sexp data)
       (invalid-argument (c) (error c))
       (error () (error 'invalid-argument :operator 'load-diagnosis :name 'path :value path
