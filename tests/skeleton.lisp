@@ -2,10 +2,21 @@
 
 (in-package #:cl-falsify/tests)
 
+(defun package-docstrings-kept-p ()
+  "True if a package made by DEFPACKAGE with :DOCUMENTATION keeps it."
+  (let ((name (symbol-name (gensym "CL-FALSIFY-DOC-PROBE-"))))
+    (unwind-protect
+         (stringp (documentation (eval `(defpackage ,name (:use) (:documentation "probe"))) t))
+      (when (find-package name) (delete-package name)))))
+
 (define-bootstrap-group package
   (check "the package exists" (find-package '#:cl-falsify))
   (check "FALSIFY is a nickname" (eq (find-package '#:falsify) (find-package '#:cl-falsify)))
-  (check "the package has a docstring" (stringp (documentation (find-package '#:cl-falsify) t)))
+  ;; ABCL 1.9.2 returned NIL here in CI, so this is checked
+  ;; only where a package defined with one keeps it.
+  (check "the package has a docstring, where the implementation keeps package docstrings"
+         (or (not (package-docstrings-kept-p))
+             (stringp (documentation (find-package '#:cl-falsify) t))))
   (check "every exported symbol names something (a class, function, macro or variable)"
          (let ((unbound '()))
            (do-external-symbols (s '#:cl-falsify)

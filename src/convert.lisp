@@ -527,7 +527,7 @@ written; a list of strings."
 (defun indented (text spaces)
   (let ((pad (make-string spaces :initial-element #\Space)))
     (format nil "~A~{~A~^~%~}" pad
-            (loop for (line . more) on (uiop:split-string text :separator '(#\Newline))
+            (loop for line in (uiop:split-string text :separator '(#\Newline))
                   for first = t then nil
                   collect (if first line (concatenate 'string pad line))))))
 
