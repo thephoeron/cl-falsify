@@ -11,13 +11,28 @@
 ;;; --------------------------------------------------------------------
 ;;; 1. Stack exhaustion as a capturable SERIOUS-CONDITION
 
+(defparameter *stack-exhaustion-recoverable*
+  (and (intersection '(:sbcl :ccl :ecl) *features*) t)
+  "True where exhausting the stack is known to signal a STORAGE-CONDITION
+that HANDLER-CASE catches, again and again in one image.  Elsewhere it
+can end the image: CLISP resets to its top level, CMUCL reaches its red
+guard zone on a later exhaustion, ABCL crashes in Java and Clasp
+segfaults.  There the tests signal STORAGE-CONDITION themselves instead.")
+
 (defun recurse-forever (n)
   ;; Not a tail call, so the stack grows.
   (1+ (recurse-forever (1+ n))))
 
+(defun exhaust-stack ()
+  "Exhaust the stack where that is recoverable; elsewhere signal the
+STORAGE-CONDITION that exhaustion would."
+  (if *stack-exhaustion-recoverable*
+      (recurse-forever 0)
+      (error 'storage-condition)))
+
 (defun exhaustion-condition ()
   "Exhaust the stack under HANDLER-CASE; return the condition caught."
-  (handler-case (recurse-forever 0)
+  (handler-case (exhaust-stack)
     (serious-condition (c) c)))
 
 (define-bootstrap-group probe-stack-exhaustion
@@ -90,7 +105,7 @@
   ;; A closure that outlives its BLOCK: CLHS 5.2/RETURN-FROM say the
   ;; consequences of exiting to a point no longer in extent are undefined.
   ;; Record what this implementation does.
-  (check "SBCL: RETURN-FROM a block whose extent has ended signals CONTROL-ERROR"
+  (check-on :sbcl "SBCL: RETURN-FROM a block whose extent has ended signals CONTROL-ERROR"
          (let ((stale (block gone (lambda () (return-from gone :late)))))
            (handler-case (progn (funcall stale) nil)
              (control-error () t)))))
@@ -123,7 +138,10 @@ external symbol, say) is skipped with *READ-SUPPRESS*, and reported as
   (with-input-from-string (in string)
     (loop for start = (file-position in)
           for form = (handler-case (read in nil in)
-                       (reader-error (c)
+                       ;; ERROR, not READER-ERROR: CCL signals a plain
+                       ;; SIMPLE-ERROR for an unknown external symbol.
+                       ;; The converter catches ERROR for the same reason.
+                       (error (c)
                          (file-position in start)
                          (let ((*read-suppress* t)) (read in nil in))
                          (list :unreadable (type-of c)
@@ -136,7 +154,7 @@ external symbol, say) is skipped with *READ-SUPPRESS*, and reported as
   (check "the probe assumes no real FIVEAM is loaded" (null (find-package "FIVEAM")))
   (check-signals "ANSI: reading FIVEAM:IS with no FIVEAM package signals an error"
                  error (read-from-string "(fiveam:is t)"))
-  (check "SBCL: that error is a READER-ERROR (and a PACKAGE-ERROR)"
+  (check-on :sbcl "SBCL: that error is a READER-ERROR (and a PACKAGE-ERROR)"
          (handler-case (progn (read-from-string "(fiveam:is t)") nil)
            (error (c) (and (typep c 'reader-error) (typep c 'package-error)))))
   (let* ((captured '())
@@ -154,18 +172,20 @@ external symbol, say) is skipped with *READ-SUPPRESS*, and reported as
                      forms)))))
     (check "a stub package exporting the known names reads ordinary forms"
            (equal (subseq captured 0 2) '(("FIVEAM" "DEF-SUITE") ("FIVEAM" "TEST"))))
-    (check "an unknown external symbol makes only its form unreadable, as a READER-ERROR"
+    (check "an unknown external symbol makes only its form unreadable"
            (let ((third (third forms)))
              (and (eq (first third) :unreadable)
-                  (subtypep (second third) 'reader-error)
+                  (subtypep (second third) 'error)
                   (search "unknown-macro" (third third)))))
+    (check-on :sbcl "SBCL: and the reader signals a READER-ERROR for it"
+           (subtypep (second (third forms)) 'reader-error))
     (check "*READ-SUPPRESS* skipped exactly that form; the next one reads"
            (equal (fourth captured) '("FIVEAM" "TEST")))
     (check "the stub package is gone afterwards" (null (find-package "FIVEAM")))
     ;; CLHS DELETE-PACKAGE: the home package of a symbol whose home was the
     ;; deleted package is implementation-dependent afterwards.  So a
     ;; converter must take package names while the stub exists, as above.
-    (check "SBCL: after DELETE-PACKAGE, symbols read from the stub have no home package"
+    (check-on :sbcl "SBCL: after DELETE-PACKAGE, symbols read from the stub have no home package"
            (null (symbol-package (car (first forms))))))
   (check "an existing package is used as is and not deleted"
          (let ((p (make-package (symbol-name (gensym "REAL-PKG-")) :use '())))

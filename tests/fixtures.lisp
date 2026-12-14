@@ -35,7 +35,8 @@
 (falsify:deftest st-errors (:suite statuses) (falsify:expect t) (error "boom"))
 
 (falsify:deftest st-exhausts (:suite statuses)
-  (labels ((f (n) (1+ (f (1+ n))))) (f 0)))
+  ;; Exhausts the stack only where that is recoverable; see probes.lisp.
+  (exhaust-stack))
 
 (falsify:deftest st-skipped (:suite statuses :skip "not on this platform") (error "never run"))
 (falsify:deftest st-pending (:suite statuses :pending t) (error "never run"))

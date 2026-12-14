@@ -26,7 +26,7 @@
       (with-open-file (stream path :direction :output
                                    :if-exists (if append :append :supersede)
                                    :if-does-not-exist :create
-                                   :element-type 'character :external-format :utf-8)
+                                   :element-type 'character :external-format uiop:*utf-8-external-format*)
         (unless append
           (write-log-form stream (list :log 1 :seed seed)))
         (funcall function stream))))
@@ -70,7 +70,7 @@ to the trial's plist, or NIL and NIL if there is no such file.  A form cut
 short at the end (a run killed while writing) is ignored."
   (if (not (probe-file path))
       (values nil nil)
-      (with-open-file (stream path :element-type 'character :external-format :utf-8)
+      (with-open-file (stream path :element-type 'character :external-format uiop:*utf-8-external-format*)
         (with-standard-io-syntax
           (let ((*read-eval* nil)
                 (table (make-hash-table :test 'equal))
@@ -80,8 +80,9 @@ short at the end (a run killed while writing) is ignored."
               (error 'invalid-argument :operator 'run :name :log :value path
                                        :expected "a log written by cl-falsify"))
             (loop for form = (handler-case (read stream nil :eof)
-                               (end-of-file () :eof)
-                               (reader-error () :eof))
+                               ;; Any read error ends the log: CCL and ECL signal
+                               ;; errors that aren't READER-ERRORs for a missing package.
+                               (error () :eof))
                   until (eq form :eof)
                   when (and (consp form) (eq (first form) :trial))
                     do (let ((plist (rest form)))

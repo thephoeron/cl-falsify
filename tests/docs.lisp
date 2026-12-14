@@ -46,7 +46,7 @@ comma-separated item's first word."
   "Each heading of the page at PATH as (level names text parent-text), where
 TEXT runs to the next heading and PARENT-TEXT is the enclosing \"## \"
 section's text up to its first \"### \" heading."
-  (let ((lines (uiop:split-string (uiop:read-file-string path :external-format :utf-8)
+  (let ((lines (uiop:split-string (uiop:read-file-string path :external-format uiop:*utf-8-external-format*)
                                   :separator '(#\Newline)))
         (sections '())
         (current nil)
@@ -92,7 +92,8 @@ whose entry has no example."
       (values (sort missing #'string<) (sort no-example #'string<)))))
 
 (falsify:deftest docs-cover-exports (:suite docs-tests :claim "every exported symbol has a docs entry with an example")
-  (unless (probe-file (docs-directory))
+  ;; Not PROBE-FILE, which CLISP refuses for a directory.
+  (unless (uiop:directory-exists-p (docs-directory))
     (falsify:skip-test "docs/ isn't next to the system"))
   (multiple-value-bind (missing no-example) (docs-coverage)
     (falsify:expect-equal '() missing :description "exported symbols without an entry")
@@ -103,7 +104,7 @@ whose entry has no example."
   (let ((path (merge-pathnames (format nil "cl-falsify-docs-~D.md" (random 1000000000)) (uiop:temporary-directory))))
     (unwind-protect
          (progn
-           (with-open-file (s path :direction :output :if-exists :supersede :element-type 'character :external-format :utf-8)
+           (with-open-file (s path :direction :output :if-exists :supersede :element-type 'character :external-format uiop:*utf-8-external-format*)
              (format s "# Page~%~%## some-condition~%~%**Kind:** condition type.~%~%Readers: `some-condition-slot`.~%~%```lisp~%(x)~%```~%~%### alpha, \\*beta\\*~%~%**Kind:** functions.~%~%### gamma~%~%See elsewhere.~%"))
            (let ((sections (docs-sections path)))
              (falsify:expect-equal '((2 ("SOME-CONDITION")) (3 ("ALPHA" "*BETA*")) (3 ("GAMMA")))

@@ -13,7 +13,12 @@
   ;; keep it on one line.
   (handler-case (let ((*print-length* 10) (*print-level* 4) (*print-lines* nil)
                       (*print-circle* t) (*print-readably* nil) (*print-pretty* t)
-                      (*print-right-margin* most-positive-fixnum))
+                      (*print-right-margin* most-positive-fixnum)
+                      ;; Clasp leaves its circle-detection state set when a
+                      ;; PRINT-OBJECT method signals with *PRINT-CIRCLE* true,
+                      ;; and then prints some objects as nothing.  Binding it
+                      ;; here keeps that state inside this call.
+                      #+clasp (core::*circle-counter* nil))
                   (substitute #\Space #\Newline (prin1-to-string object)))
     (serious-condition (c)
       (format nil "#<unprintable ~A: ~A>" (ignore-errors (type-of object))
@@ -24,9 +29,19 @@
       condition
       (safe-condition-text-1 condition)))
 
+(defun condition-report-string (condition)
+  "CONDITION's report.  For a plain SIMPLE-ERROR, SIMPLE-WARNING or
+SIMPLE-CONDITION, its format control and arguments, which is what the
+standard says its report is: CMUCL adds an \"Error in function\" prefix."
+  (if (member (type-of condition) '(simple-error simple-warning simple-condition))
+      (apply #'format nil (simple-condition-format-control condition)
+             (simple-condition-format-arguments condition))
+      (princ-to-string condition)))
+
 (defun safe-condition-text-1 (condition)
-  (handler-case (let ((*print-length* 10) (*print-level* 4))
-                  (substitute #\Space #\Newline (princ-to-string condition)))
+  (handler-case (let ((*print-length* 10) (*print-level* 4)
+                      #+clasp (core::*circle-counter* nil)) ; see SAFE-PRINT
+                  (substitute #\Space #\Newline (condition-report-string condition)))
     (serious-condition (c)
       (format nil "#<condition whose report signalled ~A>" (ignore-errors (type-of c))))))
 
