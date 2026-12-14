@@ -21,6 +21,6 @@
       (finish-output)
       (uiop:quit 0))
   (serious-condition (condition)
-    (format *error-output* "~&Test run failed: ~A~%" condition)
+    (format *error-output* "~&Test run failed: ~S: ~A~%" (type-of condition) condition)
     (finish-output *error-output*)
     (uiop:quit 1)))
