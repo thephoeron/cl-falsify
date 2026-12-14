@@ -262,8 +262,9 @@ allows:
 ## Portability
 
 cl-falsify is written in ANSI Common Lisp, and depends on alexandria,
-closer-mop and UIOP. The full test suite (92 bootstrap checks, then 124
-self-tests) passes on:
+closer-mop and UIOP. The full test suite (the bootstrap checks, then 124
+self-tests) passes on the seven implementations under Continuous
+integration below, and on:
 
 | Implementation | Platform | Result |
 |---|---|---|
@@ -284,24 +285,40 @@ isn't tested, because Quicklisp doesn't support it. Results on 2026-12-14:
 
 | Implementation | Version (where it comes from) | Result |
 |---|---|---|
-| SBCL | 2.6.11 (sbcl.org binary release) | passes: 92 bootstrap checks, then 124 self-tests and 235 trials |
-| Clozure CL | 1.14 (GitHub binary release, linuxx8664) | fails 2 bootstrap checks (85 pass), so the self-tests don't run |
-| ECL | 21.2.1 (Ubuntu's package `21.2.1+ds-4.1ubuntu2`; ECL publishes no Linux binaries) | fails 1 of 92 bootstrap checks (`probe-stub-packages`), so the self-tests don't run |
-| ABCL | 1.9.2 (abcl.org binary release, on OpenJDK 17.0.21.1) | fails: a Java stack error during the bootstrap |
-| Clasp | 3.0.1-432-g90f0ff882 (the Clasp developers' nightly Ubuntu 24.04 package; its releases have no binaries) | fails: a segmentation violation while loading the self-tests |
-| CLISP | 2.49.93+ (Ubuntu's package `1:2.49.20210628.gitde01f0f-3.1build3`; CLISP's last release, 2.49, is from 2010) | fails: a type error while loading the self-tests |
-| CMUCL | 21f (common-lisp.net 32-bit x86 binary release) | fails: a control stack overflow while loading the self-tests |
+| SBCL | 2.6.11 (sbcl.org binary release) | passes: 93 bootstrap checks, then 124 self-tests and 235 trials |
+| Clozure CL | 1.14 (GitHub binary release, linuxx8664) | passes: 89 bootstrap checks, then 124 self-tests and 235 trials |
+| ECL | 21.2.1 (Ubuntu's package `21.2.1+ds-4.1ubuntu2`; ECL publishes no Linux binaries) | passes: 89 bootstrap checks, then 124 self-tests and 235 trials |
+| ABCL | 1.9.2 (abcl.org binary release, on OpenJDK 17.0.21.1) | passes: 89 bootstrap checks, then 124 self-tests and 235 trials |
+| Clasp | 3.0.1-432-g90f0ff882 (the Clasp developers' nightly Ubuntu 24.04 package; its releases have no binaries) | passes: 89 bootstrap checks, then 124 self-tests and 235 trials |
+| CLISP | 2.49.93+ (Ubuntu's package `1:2.49.20210628.gitde01f0f-3.1build3`; CLISP's last release, 2.49, is from 2010) | passes: 89 bootstrap checks, then 124 self-tests and 235 trials |
+| CMUCL | 21f (common-lisp.net 32-bit x86 binary release) | passes: 89 bootstrap checks, then 124 self-tests and 235 trials |
 
-These failures are in cl-falsify's own self-tests. cl-falsify itself loads
-on all seven, and other libraries' test suites run under it on each of them.
+SBCL runs four more bootstrap checks than the others: they record choices
+the standard leaves to the implementation, as SBCL makes them.
 
 Behaviour that depends on the implementation:
 
 - Stack exhaustion is a catchable `storage-condition`, more than once in
-  an image. SBCL signals `sb-kernel::control-stack-exhausted` and re-arms
-  its guard page after unwinding. LispWorks signals
-  `conditions:stack-allocation-overflow`. ANSI allows this but doesn't
-  require it.
+  an image, on SBCL, Clozure CL and ECL. SBCL signals
+  `sb-kernel::control-stack-exhausted` and re-arms its guard page after
+  unwinding. LispWorks signals `conditions:stack-allocation-overflow`.
+  ANSI allows this but doesn't require it. Elsewhere a test that really
+  exhausts the stack can end the image: CLISP resets to its top level,
+  CMUCL reaches its red guard zone on a later exhaustion, ABCL crashes in
+  Java and Clasp segfaults. So on those four the self-tests signal
+  `storage-condition` themselves instead.
+- Reading a symbol from a package that doesn't exist signals a
+  `reader-error` on SBCL, but errors of other types on Clozure CL and
+  ECL. cl-falsify treats any error while reading a log or a saved
+  diagnosis as unreadable data.
+- CLISP rejects `:external-format :utf-8`, so cl-falsify opens its files
+  with `uiop:*utf-8-external-format*`. Code that opens files itself should
+  do the same.
+- On Clasp, when a `print-object` method signals while `*print-circle*`
+  is true, the printer's circle-detection state stays set afterwards and
+  some objects then print as nothing. cl-falsify binds that state around
+  its own printing, so a report is unaffected; other printing in the same
+  image can still be.
 - `return-from` a block whose extent has ended signals `control-error` on
   SBCL and `simple-error` on LispWorks. The standard leaves it undefined.
 - Restoring an instrumented method puts the original method object back,
