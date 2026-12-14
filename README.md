@@ -268,7 +268,7 @@ integration below, and on:
 
 | Implementation | Platform | Result |
 |---|---|---|
-| SBCL 2.6.11 | Linux x86-64 | passes (0.1.0) |
+| SBCL 2.6.11 | Linux x86-64 | passes (0.1.1) |
 | SBCL 2.6.11 | Windows 11 x86-64 | passes (2026-12-10) |
 | LispWorks 8.1.2 (64-bit) | Windows 11 x86-64 | passes (2026-12-10) |
 

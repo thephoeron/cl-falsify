@@ -9,8 +9,35 @@ any minor release. Planned work is listed in the README's Roadmap.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-14
+
+### Added
+
+- GitHub Actions CI on seven implementations (SBCL, Clozure CL, ECL, ABCL,
+  Clasp, CLISP and CMUCL), each from its most recent binary release. The
+  full test suite passes on all seven.
+
 ### Fixed
 
+- Every file cl-falsify reads or writes failed to open on CLISP, which
+  rejects `:external-format :utf-8`. Files are now opened with
+  `uiop:*utf-8-external-format*`. (#6)
+- `load-diagnosis` and resuming from a run log let a read error escape on
+  Clozure CL and ECL, which signal errors that aren't `reader-error`s for a
+  missing package. Any read error now counts as unreadable data. (#2, #3)
+- On CMUCL, a `simple-error`'s text began with "Error in function ...".
+  Simple conditions are now reported from their format control and
+  arguments, as the standard describes. (#7)
+- On Clasp, a `print-object` method that signalled while printing a
+  prediction left Clasp's print-circle state set, so later values printed
+  as nothing and failures replayed as failing differently. cl-falsify now
+  binds that state around its own printing. (#5)
+- The self-tests ran into behaviour that differs between implementations:
+  stack exhaustion that ends the image on CLISP, CMUCL, ABCL and Clasp,
+  SBCL-only reader and package details, CLISP's readable hash tables and
+  directory `probe-file`, CMUCL's substitution of a let-bound function, ABCL's
+  missing package docstrings and its muffling of signalled warnings. They
+  now pass on all seven implementations. (#2 to #7)
 - Report files, run logs and saved diagnoses failed to open on LispWorks,
   whose default character element type can be `base-char`. They are now
   opened with element type `character`, so they can be read on LispWorks
@@ -65,5 +92,6 @@ The first release.
 - API documentation in `docs/`, with an example for every exported symbol,
   and a self-test that keeps it complete.
 
-[unreleased]: https://github.com/thephoeron/cl-falsify/compare/v0.1.0...HEAD
+[unreleased]: https://github.com/thephoeron/cl-falsify/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/thephoeron/cl-falsify/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/thephoeron/cl-falsify/releases/tag/v0.1.0
