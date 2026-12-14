@@ -273,8 +273,27 @@ self-tests) passes on:
 
 Before the fixes released after 0.1.0, 8 self-tests failed on LispWorks
 8.1. They failed on opening UTF-8 files and on the converter's layout of
-`defpackage`; see the [changelog](CHANGELOG.md). Other implementations
-haven't been tested.
+`defpackage`; see the [changelog](CHANGELOG.md).
+
+### Continuous integration
+
+GitHub Actions runs the test suite on seven implementations, each from its
+most recent binary release, on Ubuntu 24.04 (x86-64). Only SBCL's result
+decides whether a run passes; each of the others shows its own result. GCL
+isn't tested, because Quicklisp doesn't support it. Results on 2026-12-14:
+
+| Implementation | Version (where it comes from) | Result |
+|---|---|---|
+| SBCL | 2.6.11 (sbcl.org binary release) | passes: 92 bootstrap checks, then 124 self-tests and 235 trials |
+| Clozure CL | 1.14 (GitHub binary release, linuxx8664) | fails 2 bootstrap checks (85 pass), so the self-tests don't run |
+| ECL | 21.2.1 (Ubuntu's package `21.2.1+ds-4.1ubuntu2`; ECL publishes no Linux binaries) | fails 1 of 92 bootstrap checks (`probe-stub-packages`), so the self-tests don't run |
+| ABCL | 1.9.2 (abcl.org binary release, on OpenJDK 17.0.21.1) | fails: a Java stack error during the bootstrap |
+| Clasp | 3.0.1-432-g90f0ff882 (the Clasp developers' nightly Ubuntu 24.04 package; its releases have no binaries) | fails: a segmentation violation while loading the self-tests |
+| CLISP | 2.49.93+ (Ubuntu's package `1:2.49.20210628.gitde01f0f-3.1build3`; CLISP's last release, 2.49, is from 2010) | fails: a type error while loading the self-tests |
+| CMUCL | 21f (common-lisp.net 32-bit x86 binary release) | fails: a control stack overflow while loading the self-tests |
+
+These failures are in cl-falsify's own self-tests. cl-falsify itself loads
+on all seven, and other libraries' test suites run under it on each of them.
 
 Behaviour that depends on the implementation:
 
