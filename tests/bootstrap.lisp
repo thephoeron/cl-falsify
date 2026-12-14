@@ -32,6 +32,13 @@
      (serious-condition (c)
        (record ,description nil (format nil "~S signalled ~A: ~A" ',form (type-of c) c)))))
 
+(defmacro check-on (feature description form)
+  "Like CHECK, but only on the implementation whose *FEATURES* holds
+FEATURE.  For probes that record one implementation's behaviour, which
+the standard leaves open and other implementations do differently."
+  `(when (member ,feature *features*)
+     (check ,description ,form)))
+
 (defmacro check-signals (description type form)
   "Record whether FORM signals a condition of TYPE."
   `(handler-case (progn ,form

@@ -176,7 +176,9 @@ reaching them as the published tests reach the statements."
       (falsify:expect-equal (falsify:current-instrumentation) (falsify:location-instrumentation l)))))
 
 (falsify:deftest instrumenting-restores (:suite localise-tests :claim "the originals come back, after a return, an error or a throw")
-  (let ((mid #'mid)
+  ;; FDEFINITION, not #'MID: CMUCL's compiler replaces a variable bound to
+  ;; #'MID with #'MID itself, which reads the replacement inside.
+  (let ((mid (fdefinition 'mid))
         (methods (copy-list (closer-mop:generic-function-methods #'sample-describe)))
         (inside nil))
     (falsify:instrumenting ((localise-fixture-file) :functions '(mid sample-describe))

@@ -204,7 +204,8 @@
       (falsify:expect-equal '(let () (car)) reduced)
       (falsify:expect-equal :car (getf info :hypothesis))
       (falsify:expect-equal nil (falsify:hypothesis-prediction (falsify:find-hypothesis d :car)))
-      (falsify:expect (search "FORM reduces to (LET () (CAR))" (falsify:hypothesis-statement (falsify:find-hypothesis d :car)))))))
+      ;; Printed as the report prints it, since CLISP prints () as NIL.
+      (falsify:expect (search (format nil "FORM reduces to ~A" (falsify::form-text '(let () (car)))) (falsify:hypothesis-statement (falsify:find-hypothesis d :car)))))))
 
 (falsify:deftest reduce-misuse (:suite delta-tests)
   (let ((result (mystery-result 'dx-mystery-drawn)))

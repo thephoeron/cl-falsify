@@ -21,7 +21,9 @@
   (falsify:with-factors ((n (falsify:integers 0 99)))
     (falsify:expect (< n 90))))
 
-(defvar *opaque-level* (make-hash-table))
+;; A standard object, not a hash table: CLISP prints hash tables readably.
+(defclass opaque-thing () ())
+(defvar *opaque-level* (make-instance 'opaque-thing))
 
 ;; A design factor with a level that can't be printed readably.
 (falsify:defexperiment df-opaque (:suite diagnosis-fixtures
