@@ -189,7 +189,10 @@ nothing in the self-test that runs it."
 (falsify:deftest expect-signals-handles (:suite prediction-tests)
   (falsify:expect-equal nil (unrecorded (falsify:expect-signals type-error (error "not a type error")))
                         :description "a different error fails the prediction instead of escaping")
-  (falsify:expect-equal t (unrecorded (falsify:expect-no-signal (signal 'simple-warning) :type error))
+  ;; A plain condition, not a warning: ABCL's WITH-COMPILATION-UNIT, which
+  ;; ASDF's TEST-OP runs inside, muffles every warning signalled, and a
+  ;; warning from SIGNAL has no MUFFLE-WARNING restart.
+  (falsify:expect-equal t (unrecorded (falsify:expect-no-signal (signal 'simple-condition) :type error))
                         :description "only the given type counts"))
 
 (falsify:deftest expect-values-length (:suite prediction-tests)
