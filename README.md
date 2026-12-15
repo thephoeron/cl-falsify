@@ -281,7 +281,10 @@ Before the fixes released after 0.1.0, 8 self-tests failed on LispWorks
 GitHub Actions runs the test suite on seven implementations, each from its
 most recent binary release, on Ubuntu 24.04 (x86-64). Only SBCL's result
 decides whether a run passes; each of the others shows its own result. GCL
-isn't tested, because Quicklisp doesn't support it. Results on 2026-12-14:
+isn't tested, because Quicklisp doesn't support it. MKCL isn't tested
+either: cl-falsify depends on closer-mop, which doesn't support MKCL
+([#9](https://github.com/thephoeron/cl-falsify/issues/9)). Results on
+2026-12-14:
 
 | Implementation | Version (where it comes from) | Result |
 |---|---|---|

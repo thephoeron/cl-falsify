@@ -1,6 +1,5 @@
-# Run the cl-falsify test suite on eight Common Lisp implementations,
-# each installed from its most recent binary release (MKCL, which has
-# none of its own, from Nix's binary cache).  Each
+# Run the cl-falsify test suite on seven Common Lisp implementations,
+# each installed from its most recent binary release.  Each
 # implementation is its own job, so each shows its own result; only
 # SBCL's job decides whether the run passes (the others have
 # continue-on-error, so a failure there still shows on that job but does
@@ -38,7 +37,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lisp: [sbcl, ccl, ecl, abcl, clasp, clisp, cmucl, mkcl]
+        lisp: [sbcl, ccl, ecl, abcl, clasp, clisp, cmucl]
     steps:
       - name: Check out cl-falsify
         uses: actions/checkout@v4
