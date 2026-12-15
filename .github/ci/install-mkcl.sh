@@ -18,8 +18,11 @@ set +u
 source "$HOME/.nix-profile/etc/profile.d/nix.sh"
 set -u
 nix-channel --list
-nix-env --option max-jobs 0 -iA nixpkgs.mkcl
-MKCL=$(readlink -f "$HOME/.nix-profile/bin/mkcl")
+# nix-build, not nix-env: nix-env would also build a profile locally,
+# which max-jobs 0 forbids.
+NIXPKGS="$HOME/.nix-defexpr/channels/nixpkgs"
+MKCL_OUT=$(nix-build "$NIXPKGS" --option max-jobs 0 --no-out-link -A mkcl)
+MKCL="$MKCL_OUT/bin/mkcl"
 echo "mkcl: $MKCL"
 # nixpkgs wraps MKCL so that it compiles through GCC 16, whose default C
 # standard (C23) rejects the C that MKCL 1.1.11 generates: a function
@@ -29,4 +32,4 @@ echo "mkcl: $MKCL"
 make_runner "$MKCL" -norc \
   -eval '(setf compiler::*cc-flags* (concatenate (quote string) compiler::*cc-flags* " -std=gnu17"))' \
   -load FILE -eval '(mk-ext:quit :exit-code 1)'
-note "MKCL $(nix-env -q mkcl | sed s/^mkcl-//) ($(dirname "$(dirname "$MKCL")") from the nixpkgs-unstable binary cache; MKCL publishes no binaries)"
+note "MKCL $(nix-instantiate --eval --raw "$NIXPKGS" -A mkcl.version) ($MKCL_OUT, from the nixpkgs-unstable binary cache; MKCL publishes no binaries)"
