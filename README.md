@@ -279,8 +279,11 @@ Before the fixes released after 0.1.0, 8 self-tests failed on LispWorks
 ### Continuous integration
 
 GitHub Actions runs the test suite on seven implementations, each from its
-most recent binary release, on Ubuntu 24.04 (x86-64). Only SBCL's result
-decides whether a run passes; each of the others shows its own result. GCL
+most recent binary release, on Ubuntu 24.04 (x86-64), and with SBCL on
+macOS and on Windows. The three SBCL jobs decide whether a run passes;
+each of the others shows its own result. The Windows job checks every
+text file out with CR LF line ends, so the suite runs on files with
+Windows line ends. GCL
 isn't tested, because Quicklisp doesn't support it. MKCL isn't tested
 either: cl-falsify depends on closer-mop, which doesn't support MKCL
 ([#9](https://github.com/thephoeron/cl-falsify/issues/9)). Results on
@@ -295,6 +298,8 @@ either: cl-falsify depends on closer-mop, which doesn't support MKCL
 | Clasp | 3.0.1-432-g90f0ff882 (the Clasp developers' nightly Ubuntu 24.04 package; its releases have no binaries) | passes: 89 bootstrap checks, then 124 self-tests and 235 trials |
 | CLISP | 2.49.93+ (Ubuntu's package `1:2.49.20210628.gitde01f0f-3.1build3`; CLISP's last release, 2.49, is from 2010) | passes: 89 bootstrap checks, then 124 self-tests and 235 trials |
 | CMUCL | 21f (common-lisp.net 32-bit x86 binary release) | passes: 89 bootstrap checks, then 124 self-tests and 235 trials |
+| SBCL on macOS | 2.6.11 (Homebrew), macOS 26.7.3 arm64 | passes: 93 bootstrap checks, then 124 self-tests and 235 trials (2026-12-21) |
+| SBCL on Windows | 2.6.11 (sbcl.org installer), Windows Server 2025 x86-64, files with CR LF | passes: 93 bootstrap checks, then 124 self-tests and 235 trials (2026-12-21) |
 
 SBCL runs four more bootstrap checks than the others: they record choices
 the standard leaves to the implementation, as SBCL makes them.

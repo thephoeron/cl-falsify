@@ -424,8 +424,7 @@ hypothesis stays untested until TEST-HYPOTHESIS runs new trials."
                                          :form (format nil "fails when ~A holds the elements of ~A in that order"
                                                        factor-text text))))
               (resolved (count-if-not (lambda (r) (eq (second r) :unresolved)) records)))
-         (note d (format nil "The ddmin reduction ran ~D trial~:P (~D resolved) to find ~A. They chose it, ~
-                              so they don't count as support; test it with new trials."
+         (note d (format nil "The ddmin reduction ran ~D trial~:P (~D resolved) to find ~A. They chose it, so they don't count as support; test it with new trials."
                          (length records) resolved (in-package-of (%test-name test) (lambda () (safe-print name)))))
          h))
       (:hdd

@@ -16,8 +16,7 @@
   ((kind :initarg :kind :reader definition-during-run-kind)
    (name :initarg :name :reader definition-during-run-name))
   (:report (lambda (c stream)
-             (format stream "Can't define the ~(~A~) ~S while tests are running.~%~
-                             Define tests at top level, before running them."
+             (format stream "Can't define the ~(~A~) ~S while tests are running.~%Define tests at top level, before running them."
                      (definition-during-run-kind c) (definition-during-run-name c))))
   (:documentation "Signalled when a suite, test or fixture is defined while a run is in progress."))
 

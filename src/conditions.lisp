@@ -42,8 +42,7 @@ is not an error of this kind: failures are recorded as observations."))
    (details :initarg :details :initform nil :reader falsify-internal-error-details
             :documentation "A plist of values that help explain the failure."))
   (:report (lambda (c stream)
-             (format stream "cl-falsify internal error: ~S does not hold~@[ (~{~S ~S~^, ~})~].~%~
-                             This is a bug in cl-falsify, not in the code under test."
+             (format stream "cl-falsify internal error: ~S does not hold~@[ (~{~S ~S~^, ~})~].~%This is a bug in cl-falsify, not in the code under test."
                      (falsify-internal-error-invariant c)
                      (falsify-internal-error-details c))))
   (:documentation "Signalled when one of cl-falsify's own invariants fails.  It is

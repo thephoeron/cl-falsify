@@ -119,7 +119,9 @@
 (falsify:deftest parachute-left-as-it-was (:suite convert-tests :claim "what can't be translated is left as commented text, with the reason")
   (multiple-value-bind (text issues) (convert-text +untranslatable-sample+)
     (flet ((issue (line kind) (find-if (lambda (i) (and (eql (getf i :line) line) (eq (getf i :kind) kind))) issues))
-           (has (s) (search s text)))
+           ;; The sample is a literal in this file, so it has the file's line ends,
+           ;; CR LF in a checkout on Windows; they are read as LF here.
+           (has (s) (search s (remove #\Return text))))
       (falsify:expect (search "SKIP" (getf (issue 3 :left) :text)))
       (falsify:expect (search ":FIX" (getf (issue 4 :left) :text)))
       (falsify:expect (search "FAIL-COMPILE" (getf (issue 5 :left) :text)))
