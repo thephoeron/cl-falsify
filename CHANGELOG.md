@@ -11,6 +11,13 @@ any minor release. Planned work is listed in the README's Roadmap.
 
 ## [0.1.2] - UNRELEASED
 
+### Added
+
+- Continuous integration with SBCL on macOS (Homebrew) and on Windows
+  (sbcl.org's installer). All three SBCL jobs, Linux, macOS and Windows,
+  now decide whether a run passes. The Windows job checks every text file
+  out with CR LF line ends.
+
 ### Fixed
 
 - With CR LF line ends, as git checks files out on Windows with
@@ -19,7 +26,9 @@ any minor release. Planned work is listed in the README's Roadmap.
   directive needs a Newline after the tilde, not a Return. They now keep
   their text on one line and print exactly what they printed before. The
   converter test that compared output with LF line ends now reads CR LF as
-  LF. The suite passes on SBCL 2.6.11 with either.
+  LF, and so does the test that every exported symbol has a docs entry,
+  which found no entries in pages with CR LF line ends. The suite passes on
+  SBCL 2.6.11 with either.
 
 ## [0.1.1] - 2026-12-14
 
