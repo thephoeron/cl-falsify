@@ -9,6 +9,15 @@ any minor release. Planned work is listed in the README's Roadmap.
 
 ## [Unreleased]
 
+### Changed
+
+- Continuous integration starts on pushes to main and on tags, and once
+  for each commit on a pull request. The tests run only when Lisp source
+  or the CI itself has changed since the last commit on the branch whose
+  run passed with all three SBCL jobs' tests run; otherwise every job is
+  skipped and counts as passed. A newer commit on a pull request cancels
+  the run still going for an older one.
+
 ## [0.1.2] - UNRELEASED
 
 ### Added
