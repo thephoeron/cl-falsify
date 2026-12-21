@@ -46,8 +46,11 @@ comma-separated item's first word."
   "Each heading of the page at PATH as (level names text parent-text), where
 TEXT runs to the next heading and PARENT-TEXT is the enclosing \"## \"
 section's text up to its first \"### \" heading."
-  (let ((lines (uiop:split-string (uiop:read-file-string path :external-format uiop:*utf-8-external-format*)
-                                  :separator '(#\Newline)))
+  ;; A Return ending a line is dropped, so a page checked out with CR LF
+  ;; line ends reads as one with LF.
+  (let ((lines (mapcar (lambda (line) (string-right-trim '(#\Return) line))
+                       (uiop:split-string (uiop:read-file-string path :external-format uiop:*utf-8-external-format*)
+                                          :separator '(#\Newline))))
         (sections '())
         (current nil)
         (parent-text ""))
