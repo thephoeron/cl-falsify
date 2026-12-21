@@ -176,8 +176,7 @@ condition, or why it wasn't run."
          (verdicts (report-verdict-counts report))
          (width (min 40 (reduce #'max results :initial-value 0
                                               :key (lambda (r) (length (safe-print (%result-name r))))))))
-    (format stream "~&cl-falsify: ~D test~:P, ~D trial~:P: ~D passed, ~D failed, ~D errored, ~D exited, ~
-                    ~D skipped, ~D pending; seed ~D; ~,3F s~:[ (the run did not finish)~;~]~%"
+    (format stream "~&cl-falsify: ~D test~:P, ~D trial~:P: ~D passed, ~D failed, ~D errored, ~D exited, ~D skipped, ~D pending; seed ~D; ~,3F s~:[ (the run did not finish)~;~]~%"
             (length results) (report-trial-count report)
             (getf counts :passed) (getf counts :failed) (getf counts :errored)
             (getf counts :exited) (getf counts :skipped) (getf counts :pending)
@@ -210,8 +209,7 @@ condition, or why it wasn't run."
       (section "Inconclusive" (verdict-is :inconclusive)
                (lambda (r)
                  (let ((e (%result-evidence r)))
-                   (format stream "    0 of ~D trial~:P failed: failure rate at most ~A (~A bound), ~
-                                   not ~A; ~D more trial~:P needed~%"
+                   (format stream "    0 of ~D trial~:P failed: failure rate at most ~A (~A bound), not ~A; ~D more trial~:P needed~%"
                            (%evidence-trials e)
                            (percent (%evidence-upper-bound e)) (percent (%evidence-confidence e))
                            (percent (%evidence-max-failure-rate e))

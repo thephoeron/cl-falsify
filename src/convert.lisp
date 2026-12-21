@@ -212,8 +212,7 @@ a list of (:form form :start s :end e :package p) or (:unreadable :start s
                                    (or (find-package (second form))
                                        (progn
                                          (note-issue conv :note (line-at text pos) nil
-                                                     (format nil "The package ~A isn't defined in this file or in the image; ~
-                                                                  it was read as using COMMON-LISP and PARACHUTE."
+                                                     (format nil "The package ~A isn't defined in this file or in the image; it was read as using COMMON-LISP and PARACHUTE."
                                                              (string (second form))))
                                          (temporary-package conv (string (second form))
                                                             :use (list "COMMON-LISP" (conversion-stub conv)))))))
@@ -490,8 +489,7 @@ strings, or T."
     (dolist (o (entry-options e))
       (case (car o)
         (:parent nil)
-        (:depends-on (push (format nil "Parachute runs it only after ~A; cl-falsify runs tests in definition order, ~
-                                        and doesn't skip on a failed dependency." (safe-print (cdr o))) notes))
+        (:depends-on (push (format nil "Parachute runs it only after ~A; cl-falsify runs tests in definition order, and doesn't skip on a failed dependency." (safe-print (cdr o))) notes))
         (:serial (unless (cdr o) (push "Parachute would shuffle its children (:SERIAL NIL); cl-falsify runs them in order." notes)))
         (:time-limit (push (format nil "Parachute limits it to ~A second~P; cl-falsify has no time limits yet." (safe-print (cdr o)) (cdr o)) notes))
         (:compile-at (push (format nil "Parachute compiles it at ~(~S~); here it is compiled with the file." (cdr o)) notes))
@@ -692,9 +690,7 @@ where K is :NOTE (translated, with a difference worth knowing) or :LEFT
              ;; Second pass: write.
              (with-open-file (out output :direction :output :if-exists :supersede :if-does-not-exist :create
                                          :element-type 'character :external-format uiop:*utf-8-external-format*)
-               (format out ";;;; Converted from Parachute by cl-falsify.  Read every FALSIFY-CONVERT line:~%~
-                            ;;;; \"note\" marks a translation that differs in a way worth knowing, and~%~
-                            ;;;; \"left as it was\" marks a form commented out because it can't be translated.~%~%")
+               (format out ";;;; Converted from Parachute by cl-falsify.  Read every FALSIFY-CONVERT line:~%;;;; \"note\" marks a translation that differs in a way worth knowing, and~%;;;; \"left as it was\" marks a form commented out because it can't be translated.~%~%")
                (let ((pos 0))
                  (dolist (s spans)
                    (write-string text out :start pos :end (getf s :start))
