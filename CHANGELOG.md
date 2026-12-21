@@ -9,7 +9,16 @@ any minor release. Planned work is listed in the README's Roadmap.
 
 ## [Unreleased]
 
-## [0.1.2] - UNRELEASED
+### Changed
+
+- Continuous integration starts on pushes to main and on tags, and once
+  for each commit on a pull request. The tests run only when Lisp source
+  or the CI itself has changed since the last commit on the branch whose
+  run passed with all three SBCL jobs' tests run; otherwise every job is
+  skipped and counts as passed. A newer commit on a pull request cancels
+  the run still going for an older one.
+
+## [0.1.2] - 2026-12-21
 
 ### Added
 
@@ -113,6 +122,7 @@ The first release.
 - API documentation in `docs/`, with an example for every exported symbol,
   and a self-test that keeps it complete.
 
-[unreleased]: https://github.com/thephoeron/cl-falsify/compare/v0.1.1...HEAD
+[unreleased]: https://github.com/thephoeron/cl-falsify/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/thephoeron/cl-falsify/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/thephoeron/cl-falsify/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/thephoeron/cl-falsify/releases/tag/v0.1.0

@@ -283,7 +283,13 @@ most recent binary release, on Ubuntu 24.04 (x86-64), and with SBCL on
 macOS and on Windows. The three SBCL jobs decide whether a run passes;
 each of the others shows its own result. The Windows job checks every
 text file out with CR LF line ends, so the suite runs on files with
-Windows line ends. GCL
+Windows line ends. Every push to main, every tag and every pull request
+starts the workflow, but the tests run only when Lisp source (`*.lisp`,
+`*.asd`) or the CI itself (`.github/workflows/`, `.github/ci/`) has
+changed since the last commit on the branch whose run passed with all
+three SBCL jobs' tests run; otherwise every job finishes as skipped,
+which GitHub counts as passed. A newer commit on a pull request cancels
+the run still going for an older one. GCL
 isn't tested, because Quicklisp doesn't support it. MKCL isn't tested
 either: cl-falsify depends on closer-mop, which doesn't support MKCL
 ([#9](https://github.com/thephoeron/cl-falsify/issues/9)). Results on
