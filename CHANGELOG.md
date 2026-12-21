@@ -9,6 +9,18 @@ any minor release. Planned work is listed in the README's Roadmap.
 
 ## [Unreleased]
 
+## [0.1.2] - UNRELEASED
+
+### Fixed
+
+- With CR LF line ends, as git checks files out on Windows with
+  `core.autocrlf true`, SBCL could not compile cl-falsify: nine FORMAT
+  control strings ended a line with a tilde, and the tilde newline
+  directive needs a Newline after the tilde, not a Return. They now keep
+  their text on one line and print exactly what they printed before. The
+  converter test that compared output with LF line ends now reads CR LF as
+  LF. The suite passes on SBCL 2.6.11 with either.
+
 ## [0.1.1] - 2026-12-14
 
 ### Added
