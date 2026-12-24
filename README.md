@@ -426,7 +426,12 @@ Planned for v0.2 or later. None of it is in v0.1.
     instead;
   - fault localisation will count how often a loop body runs, to separate
     causes in loops that have no branches;
-  - converted tests named after a library's own symbols won't clash.
+  - converted tests named after a library's own symbols won't clash;
+  - the report will say that a test passed without making a prediction only
+    when none of its passing trials made one, and never when any of them was
+    read back from a log, since those trials carry no predictions;
+  - the report will say how many of a test's passing trials made no
+    prediction, since the failure-rate bound counts them as support.
 - **Optional, after some brainstorming: targeting dangerous implements**
   directly, beyond the hand-written check shown under Robust programming.
 - **Time limits:** optional wall-clock timeouts, through bordeaux-threads
