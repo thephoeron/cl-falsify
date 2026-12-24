@@ -9,8 +9,13 @@ any minor release. Planned work is listed in the README's Roadmap.
 
 ## [Unreleased]
 
+## [0.1.3] - UNRELEASED
+
 ### Changed
 
+- The README's Roadmap lists two more fixes for the report, planned for
+  v0.2: which tests it says passed without making a prediction, and a count
+  of the passing trials that made none. Nothing in the code has changed.
 - Continuous integration starts on pushes to main and on tags, and once
   for each commit on a pull request. The tests run only when Lisp source
   or the CI itself has changed since the last commit on the branch whose

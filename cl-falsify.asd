@@ -2,7 +2,7 @@
 
 (asdf:defsystem "cl-falsify"
   :description "A test framework that treats every test as an experiment: claims, trials, evidence and diagnosis."
-  :version "0.1.2"
+  :version "0.1.3"
   :author "Claude (Opus 5.5, Anthropic)"
   :maintainer "\"the Phoeron\" Colin J.E. Lupton <thephoeron@protonmail.com>"
   :license "MIT"
