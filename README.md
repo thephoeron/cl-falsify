@@ -279,17 +279,19 @@ Before the fixes released after 0.1.0, 8 self-tests failed on LispWorks
 ### Continuous integration
 
 GitHub Actions runs the test suite on seven implementations, each from its
-most recent binary release, on Ubuntu 24.04 (x86-64), and with SBCL on
-macOS and on Windows. The three SBCL jobs decide whether a run passes;
-each of the others shows its own result. The Windows job checks every
-text file out with CR LF line ends, so the suite runs on files with
-Windows line ends. Every push to main, every tag and every pull request
-starts the workflow, but the tests run only when Lisp source (`*.lisp`,
-`*.asd`) or the CI itself (`.github/workflows/`, `.github/ci/`) has
-changed since the last commit on the branch whose run passed with all
-three SBCL jobs' tests run; otherwise every job finishes as skipped,
-which GitHub counts as passed. A newer commit on a pull request cancels
-the run still going for an older one. GCL
+most recent binary release, on Ubuntu 24.04 (x86-64). A second workflow
+runs it with SBCL on macOS and on Windows. SBCL on Linux decides whether a
+run passes; each of the others shows its own result. macOS and Windows are
+optional: CI doesn't wait for them, and gives up on one that has no
+machine after 6 minutes, whose job then reads as cancelled. The Windows
+job checks every text file out with CR LF line ends, so the suite runs on
+files with Windows line ends. Every push to main, every tag and every pull
+request starts both workflows, but the tests run only when Lisp source
+(`*.lisp`, `*.asd`) or the CI itself (`.github/workflows/`,
+`.github/ci/`) has changed since the last commit on the branch (or, for a
+new branch, on main) whose run passed with the tests of SBCL on Linux run;
+otherwise the tests are skipped, which GitHub counts as passed. A newer
+commit on a pull request cancels the run still going for an older one. GCL
 isn't tested, because Quicklisp doesn't support it. MKCL isn't tested
 either: cl-falsify depends on closer-mop, which doesn't support MKCL
 ([#9](https://github.com/thephoeron/cl-falsify/issues/9)). Results on

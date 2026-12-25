@@ -16,12 +16,17 @@ any minor release. Planned work is listed in the README's Roadmap.
 - The README's Roadmap lists two more fixes for the report, planned for
   v0.2: which tests it says passed without making a prediction, and a count
   of the passing trials that made none. Nothing in the code has changed.
+- Only SBCL on Linux decides whether a CI run passes. SBCL on macOS and on
+  Windows is optional, in the new workflow `other-systems.yml`, so a run no
+  longer waits for them. That workflow stops when a machine is still
+  missing after 6 minutes. The time limits of all jobs are shorter: 5 to
+  20 minutes, where they were 10 to 45.
 - Continuous integration starts on pushes to main and on tags, and once
   for each commit on a pull request. The tests run only when Lisp source
-  or the CI itself has changed since the last commit on the branch whose
-  run passed with all three SBCL jobs' tests run; otherwise every job is
-  skipped and counts as passed. A newer commit on a pull request cancels
-  the run still going for an older one.
+  or the CI itself has changed since the last commit on the branch (or,
+  for a new branch, on main) whose run passed with the tests of SBCL on
+  Linux run; otherwise they are skipped, which counts as passed. A newer
+  commit on a pull request cancels the run still going for an older one.
 
 ## [0.1.2] - 2026-12-21
 
