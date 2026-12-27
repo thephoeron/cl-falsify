@@ -38,6 +38,19 @@ exported symbol has an entry with an example run against the library.
 cl-falsify has no connection with the Haskell property-testing library
 `falsify` (Well-Typed), which shares the name.
 
+## Installing
+
+cl-falsify is in [Quicklisp](https://www.quicklisp.org/beta/):
+
+```lisp
+(ql:quickload "cl-falsify")
+```
+
+To test a system of your own with it, add `"cl-falsify"` to the `:depends-on`
+of its test system; [ASDF integration](docs/asdf.md) shows the rest. For
+changes made since Quicklisp's last release, clone this repository into
+`~/quicklisp/local-projects/`, and the same form loads your copy instead.
+
 ## Quick start
 
 ```lisp
@@ -385,11 +398,13 @@ cl-falsify itself, listed in the [Roadmap](#roadmap).
 ## Running the tests
 
 ```lisp
+(ql:quickload "cl-falsify/tests")
 (asdf:test-system "cl-falsify")
 ```
 
-A bootstrap harness of plain Lisp checks the core first (92 checks); the
-self-tests, written in cl-falsify, run only if it passes.
+A bootstrap harness of plain Lisp checks the core first (93 checks on SBCL, 89
+on the other Lisps); the self-tests, written in cl-falsify, run only if it
+passes.
 
 ## Prior art
 
