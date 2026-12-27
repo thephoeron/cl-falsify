@@ -1,6 +1,8 @@
 # cl-falsify
 
 [![Quicklisp](https://quickdocs.org/badge/cl-falsify.svg)](https://quickdocs.org/cl-falsify)
+[![CI](https://github.com/thephoeron/cl-falsify/actions/workflows/ci.yml/badge.svg)](https://github.com/thephoeron/cl-falsify/actions/workflows/ci.yml)
+[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 
 A portable Common Lisp test framework that treats every test as an
 experiment. A test states a **claim**; each run is an attempt to
