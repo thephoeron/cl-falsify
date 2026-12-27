@@ -1,5 +1,7 @@
 # cl-falsify
 
+[![Quicklisp](https://quickdocs.org/badge/cl-falsify.svg)](https://quickdocs.org/cl-falsify)
+
 A portable Common Lisp test framework that treats every test as an
 experiment. A test states a **claim**; each run is an attempt to
 **falsify** it; and verdicts come from the **evidence** of repeated,
